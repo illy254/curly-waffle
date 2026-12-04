@@ -13,7 +13,8 @@
     const response = await fetch("https://raw.githubusercontent.com/illy254/curly-waffle/" + sourceCommit + "/index.html", { cache: "no-store" });
     if (!response.ok) throw new Error("Could not load the site source");
     let html = await response.text();
-    html = html.replace(/<\/body>/i, '<script src="./supabase-integration.js?v=1"><\/script><\/body>');
+    // Version the integration script URL to invalidate browsers' previously cached v=1 code.
+    html = html.replace(/<\/body>/i, '<script src="./supabase-integration.js?v=b621ddb"><\/script><\/body>');
     document.open();
     document.write(html);
     document.close();
