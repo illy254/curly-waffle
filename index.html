@@ -13,7 +13,7 @@
     const response = await fetch("https://raw.githubusercontent.com/illy254/curly-waffle/" + sourceCommit + "/index.html", { cache: "no-store" });
     if (!response.ok) throw new Error("Could not load the site source");
     let html = await response.text();
-    html = html.replace(/<\/body>/i, '<script src="./supabase-integration.js?v=live-orders-1"><\/script><\/body>');
+    html = html.replace(/<\/body>/i, '<script src="./supabase-integration.js?v=realtime-channel-2"><\/script><\/body>');
     document.open(); document.write(html); document.close();
   } catch (error) {
     document.body.innerHTML = '<main style="font-family:system-ui;padding:32px"><h1>Site could not load</h1><p>' + String(error.message) + '</p></main>';
