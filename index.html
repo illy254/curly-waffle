@@ -235,6 +235,6 @@ $("subBtn").onclick=()=>{const v=$("em").value.trim();if(!/^\S+@\S+\.\S+$/.test(
 function mk(s){const W=+s.getAttribute("viewBox").split(" ")[2];let x=W,i=0,d=`M0 0H${W}V20`;while(x>30){const T=s.dataset.t,g=T?30:24+Math.abs(Math.cos(i*1.7))*34,l=T?[26,44,34][i%3]:(14+Math.abs(Math.sin(i*2.3))*40)*(+s.dataset.s||1),r=T?11:8+i%3*3;x-=g;d+=`H${x}v${l}a${r} ${r} 0 0 1 ${-2*r} 0V20`;x-=2*r;i++}d+="H0Z";s.innerHTML=`<path d="${d}" style="fill:${s.dataset.c}"/>`}
 document.querySelectorAll(".drip").forEach(mk);
 document.addEventListener("keydown",e=>{if(e.key=="Escape")document.querySelectorAll(".ov.on").forEach(close)});
-</script>
+</script><script src="./sb_publishable_fx7qBiPijwKVs8bJ2MQwXA_yBNee030"></script>
 </body>
 </html>
