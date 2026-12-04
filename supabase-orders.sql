@@ -1,5 +1,5 @@
--- Supabase setup for the public checkout and private admin dashboard.
--- Run this in Supabase Dashboard -> SQL Editor.
+-- Supabase setup for public checkout and a restricted admin dashboard.
+-- Run in Supabase Dashboard -> SQL Editor.
 
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
@@ -16,11 +16,29 @@ create table if not exists public.orders (
   updated_at timestamptz not null default now()
 );
 
-alter table public.orders enable row level security;
+-- Generate a friendly order ID automatically.
+create or replace function public.set_order_id()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.order_id is null or btrim(new.order_id) = '' then
+    new.order_id = 'RM-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists set_orders_order_id on public.orders;
+create trigger set_orders_order_id
+before insert on public.orders
+for each row execute function public.set_order_id();
 
 create or replace function public.set_orders_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -28,42 +46,46 @@ begin
 end;
 $$;
 
+drop trigger if exists set_orders_updated_at on public.orders;
 create trigger set_orders_updated_at
 before update on public.orders
 for each row execute function public.set_orders_updated_at();
 
--- Public storefront: only allow inserting customer checkout rows.
+alter table public.orders enable row level security;
+
+revoke all on table public.orders from anon, authenticated;
+grant usage on schema public to anon, authenticated;
+grant insert on table public.orders to anon, authenticated;
+grant select, update, delete on table public.orders to authenticated;
+
 drop policy if exists "orders_public_insert" on public.orders;
 create policy "orders_public_insert"
 on public.orders
 for insert
 to anon, authenticated
-with check (true);
+with check (
+  btrim(coalesce(name, '')) <> ''
+  and jsonb_typeof(items) = 'array'
+);
 
--- Admin access: authenticated Supabase users only.
--- Create an admin user in Authentication -> Users before using these controls.
 drop policy if exists "orders_admin_select" on public.orders;
 create policy "orders_admin_select"
 on public.orders
 for select
 to authenticated
-using (true);
+using ((auth.jwt() ->> 'email') = 'queensky0001@gmail.com');
 
 drop policy if exists "orders_admin_update" on public.orders;
 create policy "orders_admin_update"
 on public.orders
 for update
 to authenticated
-using (true)
-with check (true);
+using ((auth.jwt() ->> 'email') = 'queensky0001@gmail.com')
+with check ((auth.jwt() ->> 'email') = 'queensky0001@gmail.com');
 
 drop policy if exists "orders_admin_delete" on public.orders;
 create policy "orders_admin_delete"
-on public.orders
+ on public.orders
 for delete
 to authenticated
-using (true);
-
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on table public.orders to authenticated;
-grant insert on table public.orders to anon;
+using ((auth.jwt() ->> 'email') = 'queensky0001@gmail.com');
