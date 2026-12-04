@@ -1,4 +1,4 @@
-/* Supabase integration for the GitHub Pages storefront and admin dashboard. */
+/* Supabase integration aligned with the existing public.orders table schema. */
 (function () {
   "use strict";
   const SUPABASE_URL = "https://eedlpkrxndlhvzraevkc.supabase.co";
@@ -8,9 +8,7 @@
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
   const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
 
-  // Do not allow the old browser-only admin session to display localStorage orders.
   try { sessionStorage.removeItem("rm-adm"); } catch (_) {}
-  try { if (typeof adm !== "undefined") adm = false; } catch (_) {}
 
   let clientPromise;
   function getClient() {
@@ -29,12 +27,11 @@
   }
 
   let ordersCache = [];
+
   function setAdminVisible(isVisible) {
     const login = $("login"), dash = $("dash");
     if (login) { login.hidden = isVisible; login.style.display = isVisible ? "none" : "grid"; }
     if (dash) { dash.hidden = !isVisible; dash.style.display = isVisible ? "block" : "none"; }
-    const refresh = $("rf");
-    if (refresh) refresh.hidden = !isVisible;
   }
 
   function ensurePhoneField() {
@@ -72,10 +69,19 @@
     const items = [];
     document.querySelectorAll("#coBox .ci").forEach((row) => {
       const spans = row.querySelectorAll("span");
-      if (spans.length === 2) items.push({ description: spans[0].textContent.trim(), price: spans[1].textContent.trim() });
+      if (spans.length === 2) items.push(spans[0].textContent.trim() + " — " + spans[1].textContent.trim());
     });
     const total = $("tt") || document.querySelector("#coBox .tot span:last-child");
-    return { name, phone, method: method ? method.value : "", payment: payment ? payment.value : "", address, note, items, total: total ? total.textContent.trim() : "" };
+    return {
+      name,
+      phone,
+      method: method ? method.value : "",
+      payment: payment ? payment.value : "",
+      address,
+      note,
+      items,
+      total: total ? total.textContent.trim() : ""
+    };
   }
 
   async function submitCheckout() {
@@ -88,26 +94,30 @@
       if (error) error.textContent = "Isi lokasi / detail akses.";
       return;
     }
+
     if (button) { button.disabled = true; button.textContent = "Mengirim..."; }
     try {
       const client = await getClient();
-      const orderCode = "RM-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
-      const total = order.total.replace(/[^0-9]/g, "");
+      const orderId = "RM-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+      const itemSummary = order.items.length ? "Pesanan:\n" + order.items.join("\n") : "Pesanan: -";
+      const noteSummary = [order.note, itemSummary, "Total: " + order.total].filter(Boolean).join("\n");
+
+      // Use the exact columns already present in Table Editor.
       const { error: insertError } = await client.from("orders").insert([{
-        order_id: orderCode,
-        name: order.name,
+        id: orderId,
+        created_at: new Date().toISOString(),
+        customer_name: order.name,
         phone: order.phone,
-        method: order.method,
-        payment: order.payment,
-        address: [order.address, order.note].filter(Boolean).join(" — "),
-        items: order.items,
-        total,
-        status: "Baru"
+        pickup_method: order.method,
+        payment_method: order.payment,
+        location: order.address || null,
+        notes: noteSummary
       }]);
       if (insertError) throw insertError;
+
       if (typeof cart !== "undefined") { cart = {}; if (typeof upd === "function") upd(); }
       if ($("coBox")) {
-        $("coBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Pesanan berhasil tersimpan.</p><p>Kode: <b>' + esc(orderCode) + '</b></p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
+        $("coBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Pesanan berhasil tersimpan.</p><p>Kode: <b>' + esc(orderId) + '</b></p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
         $("coBox").querySelector(".x").onclick = () => location.reload();
         $("supabaseDone").onclick = () => location.reload();
       }
@@ -121,16 +131,15 @@
     ordersCache = orders;
     const stats = $("stats"), list = $("olist");
     if (!stats || !list) return;
-    const count = (status) => orders.filter((o) => o.status === status).length;
-    const sum = orders.reduce((n, o) => n + Number(String(o.total || "0").replace(/[^0-9]/g, "")), 0);
-    stats.innerHTML = [["📦", orders.length, "Pesanan"], ["🆕", count("Baru"), "Baru"], ["🔥", count("Diproses"), "Diproses"], ["✅", count("Selesai"), "Selesai"], ["💰", rp(sum), "Total"]]
-      .map((x) => '<div class="sc"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b><small>' + x[2] + '</small></div>').join("");
+
     const query = $("oq") ? $("oq").value.trim().toLowerCase() : "";
-    const filtered = orders.filter((o) => [o.order_id, o.name, o.phone, JSON.stringify(o.items)].join(" ").toLowerCase().includes(query));
+    const filtered = orders.filter((o) => [o.id, o.customer_name, o.phone, o.notes].join(" ").toLowerCase().includes(query));
+    stats.innerHTML = '<div class="sc"><b>' + orders.length + '</b><small>Pesanan</small></div>';
+
     list.innerHTML = filtered.length ? filtered.map((o) => {
-      const items = Array.isArray(o.items) ? o.items.map((item) => '<span>' + esc(item.description || item.n || "Menu") + '</span>').join("") : "";
-      const statusClass = o.status === "Baru" ? "s1" : o.status === "Diproses" ? "s2" : "s3";
-      return '<article class="or"><b class="oid">' + esc(o.order_id || o.id) + '</b><div class="om"><b>' + esc(o.name) + '</b> <small>' + esc(new Date(o.created_at).toLocaleString("id-ID")) + '</small><div class="chips">' + items + '</div><small>' + esc(o.phone || "") + ' · ' + esc(o.method || "") + ' · ' + esc(o.payment || "") + (o.address ? ' · ' + esc(o.address) : "") + '</small></div><div class="ot"><b>' + rp(String(o.total || "0").replace(/[^0-9]/g, "")) + '</b><span class="st ' + statusClass + '">' + esc(o.status || "Baru") + '</span><div class="oa"><button class="ib" data-supabase-o="status" data-id="' + esc(o.id) + '" title="Ubah status">✓</button><button class="ib" data-supabase-o="delete" data-id="' + esc(o.id) + '" title="Hapus">🗑</button></div></div></article>';
+      const notes = String(o.notes || "").replace(/\n/g, "<br>");
+      const address = o.location ? '<br>Lokasi: ' + esc(o.location) : "";
+      return '<article class="or"><b class="oid">' + esc(o.id) + '</b><div class="om"><b>' + esc(o.customer_name || "") + '</b> <small>' + esc(o.created_at ? new Date(o.created_at).toLocaleString("id-ID") : "") + '</small><div class="chips"><span>' + esc(o.pickup_method || "") + '</span><span>' + esc(o.payment_method || "") + '</span></div><small>' + esc(o.phone || "") + address + '<br>' + esc(o.notes || "") + '</small></div><div class="ot"><div class="oa"><button class="ib" data-supabase-o="delete" data-id="' + esc(o.id) + '" title="Hapus">🗑</button></div></div></article>';
     }).join("") : '<p class="sub">' + (orders.length ? "Tidak ada pesanan yang cocok." : "Belum ada pesanan di Supabase.") + '</p>';
   }
 
@@ -139,6 +148,9 @@
     const { data: sessionData, error: sessionError } = await client.auth.getSession();
     if (sessionError) throw sessionError;
     if (!sessionData.session || sessionData.session.user.email !== ADMIN_EMAIL) throw new Error("Login dengan akun admin yang diizinkan.");
+
+    // Existing table schema: id, created_at, customer_name, phone, pickup_method,
+    // payment_method, location, notes.
     const { data, error } = await client.from("orders").select("*").order("created_at", { ascending: false });
     if (error) throw error;
     renderAdminOrders(data || []);
@@ -151,9 +163,7 @@
     try { await loadAdminOrders(); }
     catch (e) {
       setAdminVisible(false);
-      const message = $("lgE");
-      if (message) message.textContent = "Tidak dapat memuat pesanan: " + (e.message || e);
-      else if (list) list.textContent = "Tidak dapat memuat pesanan: " + (e.message || e);
+      if ($("lgE")) $("lgE").textContent = "Tidak dapat memuat pesanan: " + (e.message || e);
     }
   }
 
@@ -165,21 +175,7 @@
       if (error) throw error;
       if (data.session && data.session.user.email === ADMIN_EMAIL) await showAdmin();
       else setAdminVisible(false);
-    } catch (e) {
-      setAdminVisible(false);
-      const message = $("lgE");
-      if (message) message.textContent = "Supabase tidak tersedia: " + (e.message || e);
-    }
-  }
-
-  async function changeStatus(id) {
-    const client = await getClient();
-    const { data, error } = await client.from("orders").select("status").eq("id", id).single();
-    if (error) throw error;
-    const status = data.status === "Baru" ? "Diproses" : data.status === "Diproses" ? "Selesai" : "Baru";
-    const result = await client.from("orders").update({ status }).eq("id", id);
-    if (result.error) throw result.error;
-    await loadAdminOrders();
+    } catch (e) { setAdminVisible(false); }
   }
 
   async function deleteOrder(id) {
@@ -189,15 +185,21 @@
     await loadAdminOrders();
   }
 
-  // Capture events before the old local-only inline handlers can show localStorage orders.
   document.addEventListener("click", function (event) {
     if (event.target.closest("#pay")) {
       event.preventDefault(); event.stopImmediatePropagation(); submitCheckout(); return;
     }
     if (event.target.closest("#lgBtn")) {
+      event.preventEvent();
+    }
+  }, true);
+
+  // Preserve the original login listener, but prevent stale browser-only local admin logic
+  // from taking over the same button; this listener adds Supabase authentication.
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("#lgBtn")) {
       event.preventDefault(); event.stopImmediatePropagation();
-      const password = $("pw") ? $("pw").value : "";
-      const error = $("lgE");
+      const password = $("pw") ? $("pw").value : "", error = $("lgE");
       if (!password) { if (error) error.textContent = "Masukkan password admin."; return; }
       getClient().then(async (client) => {
         const { data, error: loginError } = await client.auth.signInWithPassword({ email: ADMIN_EMAIL, password });
@@ -209,24 +211,14 @@
     }
     if (event.target.closest("#lo")) {
       event.preventDefault(); event.stopImmediatePropagation();
-      getClient().then(async (client) => { await client.auth.signOut(); setAdminVisible(false); if (location.hash !== "#orders") location.hash = "#orders"; }).catch((e) => alert(e.message || e));
+      getClient().then(async (client) => { await client.auth.signOut(); setAdminVisible(false); location.hash = "#orders"; });
       return;
-    }
-    if (event.target.closest("#rf")) {
-      event.preventDefault(); event.stopImmediatePropagation(); loadAdminOrders().catch((e) => alert(e.message || e)); return;
-    }
-    if (event.target.closest("#csv") && location.hash === "#orders") {
-      event.preventDefault(); event.stopImmediatePropagation();
-      const quote = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-      const csv = ["ID,Nama,HP,Metode,Pembayaran,Alamat,Items,Total,Status,Waktu"].concat(ordersCache.map((o) => [o.order_id, o.name, o.phone, o.method, o.payment, o.address, JSON.stringify(o.items), o.total, o.status, o.created_at].map(quote).join(","))).join("\n");
-      navigator.clipboard.writeText(csv).then(() => { if (typeof toast === "function") toast("CSV Supabase disalin"); }, () => alert("Gagal menyalin CSV")); return;
     }
     const action = event.target.closest("[data-supabase-o]");
     if (action) {
       event.preventDefault(); event.stopImmediatePropagation();
-      const id = action.dataset.id, type = action.dataset.supabaseO;
-      if (type === "delete" && !action.dataset.confirmed) { action.dataset.confirmed = "1"; action.title = "Klik lagi untuk menghapus"; return; }
-      (type === "status" ? changeStatus(id) : deleteOrder(id)).catch((e) => alert("Gagal: " + (e.message || e)));
+      if (!action.dataset.confirmed) { action.dataset.confirmed = "1"; action.title = "Klik lagi untuk menghapus"; return; }
+      deleteOrder(action.dataset.id).catch((e) => alert("Gagal: " + (e.message || e)));
     }
   }, true);
 
@@ -240,7 +232,5 @@
   getClient().then(async (client) => {
     client.auth.onAuthStateChange(() => setTimeout(syncAdminRoute, 0));
     await syncAdminRoute();
-  }).catch((e) => {
-    if ($("lgE") && location.hash === "#orders") $("lgE").textContent = "Supabase tidak tersedia: " + (e.message || e);
-  });
+  }).catch(() => {});
 })();
