@@ -1,28 +1,32 @@
-/* Supabase integration aligned with public.orders and checkout constraints. */
+/* Supabase storefront/admin integration for the existing public.orders schema. */
 (function () {
   "use strict";
   const SUPABASE_URL = "https://eedlpkrxndlhvzraevkc.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_fx7qBiPijwKVs8bJ2MQwXA_yBNee030";
   const ADMIN_EMAIL = "queensky0001@gmail.com";
   const $ = (id) => document.getElementById(id);
-  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-
-  try { sessionStorage.removeItem("rm-adm"); } catch (_) {}
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
   let clientPromise;
+  let ordersCache = [];
+  let realtimeChannel = null;
+  let refreshTimer = null;
+  let refreshInProgress = false;
+
   function getClient() {
-    if (!clientPromise) clientPromise = new Promise((resolve, reject) => {
-      if (window.supabase && window.supabase.createClient) return resolve(window.supabase);
-      const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
-      script.crossOrigin = "anonymous";
-      script.onload = () => window.supabase ? resolve(window.supabase) : reject(new Error("Supabase SDK tidak tersedia"));
-      script.onerror = () => reject(new Error("Supabase SDK gagal dimuat"));
-      document.head.appendChild(script);
-    }).then((sdk) => sdk.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    if (!clientPromise) {
+      clientPromise = new Promise((resolve, reject) => {
+        if (window.supabase && window.supabase.createClient) return resolve(window.supabase);
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+        script.crossOrigin = "anonymous";
+        script.onload = () => window.supabase ? resolve(window.supabase) : reject(new Error("Supabase SDK tidak tersedia"));
+        script.onerror = () => reject(new Error("Supabase SDK gagal dimuat"));
+        document.head.appendChild(script);
+      }).then((sdk) => sdk.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    }
     return clientPromise;
   }
 
-  let ordersCache = [];
   function setAdminVisible(visible) {
     const login = $("login"), dash = $("dash");
     if (login) { login.hidden = visible; login.style.display = visible ? "none" : "grid"; }
@@ -33,16 +37,18 @@
     const box = $("coBox"), name = $("nm");
     if (!box || !name || $("hp")) return;
     const label = document.createElement("label");
-    label.htmlFor = "hp"; label.textContent = "No. HP / WhatsApp";
+    label.htmlFor = "hp";
+    label.textContent = "No. HP / WhatsApp";
     const input = document.createElement("input");
     input.type = "tel"; input.id = "hp"; input.autocomplete = "tel"; input.required = true; input.style.width = "100%";
-    name.insertAdjacentElement("afterend", label); label.insertAdjacentElement("afterend", input);
+    name.insertAdjacentElement("afterend", label);
+    label.insertAdjacentElement("afterend", input);
   }
   const checkoutObserver = new MutationObserver(ensurePhoneField);
   if ($("coBox")) checkoutObserver.observe($("coBox"), { childList: true, subtree: true });
   ensurePhoneField();
 
-  function checkoutPayload() {
+  function readCheckout() {
     ensurePhoneField();
     const method = document.querySelector('input[name="md"]:checked');
     const payment = document.querySelector('input[name="py"]:checked');
@@ -54,8 +60,7 @@
     });
     const totalEl = $("tt") || document.querySelector("#coBox .tot span:last-child");
     const totalText = totalEl ? totalEl.textContent.trim() : "";
-    const totalDigits = totalText.replace(/[^0-9]/g, "");
-    const itemTotal = items.reduce((sum, item) => sum + Number(String(item.price).replace(/[^0-9]/g, "") || 0), 0);
+    const total = totalText.replace(/[^0-9]/g, "") || String(items.reduce((sum, item) => sum + Number(String(item.price).replace(/[^0-9]/g, "") || 0), 0));
     return {
       name: $("nm") ? $("nm").value.trim() : "",
       phone: $("hp") ? $("hp").value.trim() : "",
@@ -64,12 +69,12 @@
       address: $("ad") ? $("ad").value.trim() : "",
       note: $("nt") ? $("nt").value.trim() : "",
       items: items.length ? items : [{ description: "Detail item tidak tersedia", price: "" }],
-      total: totalDigits || String(itemTotal)
+      total
     };
   }
 
   async function submitCheckout() {
-    const button = $("pay"), error = $("err"), order = checkoutPayload();
+    const button = $("pay"), error = $("err"), order = readCheckout();
     if (!order.name || !order.phone) {
       if (error) error.textContent = !order.name ? "Isi nama Tiktok dulu." : "Isi nomor HP / WhatsApp dulu.";
       return;
@@ -98,7 +103,7 @@
       if (insertError) throw insertError;
       if (typeof cart !== "undefined") { cart = {}; if (typeof upd === "function") upd(); }
       if ($("coBox")) {
-        $("coBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Pesanan berhasil tersimpan.</p><p>Kode: <b>' + esc(orderId) + '</b></p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
+        $("coBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Pesanan berhasil tersimpan.</p><p>Kode pesanan: <b>' + esc(orderId) + '</b></p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
         $("coBox").querySelector(".x").onclick = () => location.reload();
         $("supabaseDone").onclick = () => location.reload();
       }
@@ -116,12 +121,12 @@
     const filtered = orders.filter((o) => [o.id, o.customer_name, o.phone, o.notes, JSON.stringify(o.items || [])].join(" ").toLowerCase().includes(query));
     stats.innerHTML = '<div class="sc"><b>' + orders.length + '</b><small>Pesanan</small></div>';
     list.innerHTML = filtered.length ? filtered.map((o) => {
-      const items = Array.isArray(o.items) ? o.items.map((item) => '<span>' + esc(item.description || item.n || item) + (item.price ? ' — ' + esc(item.price) : '') + '</span>').join("") : esc(o.items || "");
-      return '<article class="or"><b class="oid">' + esc(o.id) + '</b><div class="om"><b>' + esc(o.customer_name || "") + '</b> <small>' + esc(o.created_at ? new Date(o.created_at).toLocaleString("id-ID") : "") + '</small><div class="chips">' + items + '</div><small>' + esc(o.phone || "") + ' · ' + esc(o.pickup_method || "") + ' · ' + esc(o.payment_method || "") + (o.location ? ' · ' + esc(o.location) : "") + (o.notes ? '<br>' + esc(o.notes) : "") + '</small></div><div class="ot"><b>Rp' + Number(o.total || 0).toLocaleString("id-ID") + '</b><div class="oa"><button class="ib" data-supabase-o="delete" data-id="' + esc(o.id) + '" title="Hapus">🗑</button></div></div></article>';
+      const itemList = Array.isArray(o.items) ? o.items.map((item) => '<span>' + esc(item.description || item.n || item) + (item.price ? ' — ' + esc(item.price) : '') + '</span>').join("") : esc(o.items || "");
+      return '<article class="or"><b class="oid">' + esc(o.id) + '</b><div class="om"><b>' + esc(o.customer_name || "") + '</b> <small>' + esc(o.created_at ? new Date(o.created_at).toLocaleString("id-ID") : "") + '</small><div class="chips">' + itemList + '</div><small>' + esc(o.phone || "") + ' · ' + esc(o.pickup_method || "") + ' · ' + esc(o.payment_method || "") + (o.location ? ' · ' + esc(o.location) : "") + (o.notes ? '<br>' + esc(o.notes).replace(/\n/g, "<br>") : "") + '</small></div><div class="ot"><b>Rp' + Number(o.total || 0).toLocaleString("id-ID") + '</b><div class="oa"><button class="ib" data-supabase-o="delete" data-id="' + esc(o.id) + '" title="Hapus">🗑</button></div></div></article>';
     }).join("") : '<p class="sub">' + (orders.length ? "Tidak ada pesanan yang cocok." : "Belum ada pesanan di Supabase.") + '</p>';
   }
 
-  async function loadAdminOrders() {
+  async function fetchAdminOrders() {
     const client = await getClient();
     const { data: sessionData, error: sessionError } = await client.auth.getSession();
     if (sessionError) throw sessionError;
@@ -130,24 +135,59 @@
     if (error) throw error;
     renderAdminOrders(data || []);
   }
-  async function showAdmin() {
-    setAdminVisible(true);
-    const list = $("olist"); if (list) list.textContent = "Memuat pesanan dari Supabase…";
-    try { await loadAdminOrders(); }
-    catch (e) { setAdminVisible(false); if ($("lgE")) $("lgE").textContent = "Tidak dapat memuat pesanan: " + (e.message || e); }
+
+  async function refreshAdminOrders() {
+    if (refreshInProgress || location.hash !== "#orders") return;
+    refreshInProgress = true;
+    try { await fetchAdminOrders(); }
+    catch (e) {
+      const list = $("olist");
+      if (list) list.innerHTML = '<p class="sub">Gagal memuat pesanan: ' + esc(e.message || e) + '</p>';
+    } finally { refreshInProgress = false; }
   }
-  async function syncAdminRoute() {
-    if (location.hash !== "#orders") { setAdminVisible(false); return; }
-    try {
-      const client = await getClient(), { data, error } = await client.auth.getSession();
-      if (error) throw error;
-      if (data.session && data.session.user.email === ADMIN_EMAIL) await showAdmin(); else setAdminVisible(false);
-    } catch (_) { setAdminVisible(false); }
-  }
-  async function deleteOrder(id) {
-    const client = await getClient(), { error } = await client.from("orders").delete().eq("id", id);
+
+  async function startAdminUpdates() {
+    const client = await getClient();
+    const { data, error } = await client.auth.getSession();
     if (error) throw error;
-    await loadAdminOrders();
+    if (!data.session || data.session.user.email !== ADMIN_EMAIL) return;
+    setAdminVisible(true);
+    await refreshAdminOrders();
+    if (realtimeChannel) await client.removeChannel(realtimeChannel);
+    realtimeChannel = client.channel("admin-orders-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => refreshAdminOrders())
+      .subscribe((status) => {
+        // Polling is a fallback if Realtime is not enabled for public.orders.
+        if (status === "SUBSCRIBED") {
+          if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+        } else if (!refreshTimer && location.hash === "#orders") {
+          refreshTimer = setInterval(refreshAdminOrders, 10000);
+        }
+      });
+    if (!refreshTimer) refreshTimer = setInterval(refreshAdminOrders, 30000);
+  }
+
+  function stopAdminUpdates() {
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+    if (realtimeChannel && clientPromise) clientPromise.then((client) => client.removeChannel(realtimeChannel)).catch(() => {});
+    realtimeChannel = null;
+  }
+
+  async function syncAdminRoute() {
+    if (location.hash !== "#orders") { stopAdminUpdates(); setAdminVisible(false); return; }
+    try { await startAdminUpdates(); }
+    catch (e) {
+      setAdminVisible(false);
+      const message = $("lgE");
+      if (message) message.textContent = "Tidak dapat memuat pesanan: " + (e.message || e);
+    }
+  }
+
+  async function deleteOrder(id) {
+    const client = await getClient();
+    const { error } = await client.from("orders").delete().eq("id", id);
+    if (error) throw error;
+    await refreshAdminOrders();
   }
 
   document.addEventListener("click", function (event) {
@@ -160,15 +200,16 @@
         const { data, error: loginError } = await client.auth.signInWithPassword({ email: ADMIN_EMAIL, password });
         if (loginError || !data.session) { if (error) error.textContent = "Login gagal: " + (loginError ? loginError.message : "Tidak ada sesi"); return; }
         if ($("pw")) $("pw").value = "";
-        await showAdmin();
+        await syncAdminRoute();
       }).catch((e) => { if (error) error.textContent = "Login gagal: " + (e.message || e); });
       return;
     }
     if (event.target.closest("#lo")) {
       event.preventDefault(); event.stopImmediatePropagation();
-      getClient().then(async (client) => { await client.auth.signOut(); setAdminVisible(false); location.hash = "#orders"; }).catch((e) => alert(e.message || e));
+      getClient().then(async (client) => { stopAdminUpdates(); await client.auth.signOut(); setAdminVisible(false); }).catch((e) => alert(e.message || e));
       return;
     }
+    if (event.target.closest("#rf")) { event.preventDefault(); event.stopImmediatePropagation(); refreshAdminOrders(); return; }
     const action = event.target.closest("[data-supabase-o]");
     if (action) {
       event.preventDefault(); event.stopImmediatePropagation();
@@ -176,9 +217,13 @@
       deleteOrder(action.dataset.id).catch((e) => alert("Gagal: " + (e.message || e)));
     }
   }, true);
+
   document.addEventListener("input", (event) => {
-    if (event.target && event.target.id === "oq" && location.hash === "#orders") { event.stopImmediatePropagation(); renderAdminOrders(ordersCache); }
+    if (event.target && event.target.id === "oq" && location.hash === "#orders") renderAdminOrders(ordersCache);
   }, true);
   window.addEventListener("hashchange", () => setTimeout(syncAdminRoute, 0));
-  getClient().then(async (client) => { client.auth.onAuthStateChange(() => setTimeout(syncAdminRoute, 0)); await syncAdminRoute(); }).catch(() => {});
+  getClient().then((client) => {
+    client.auth.onAuthStateChange(() => setTimeout(syncAdminRoute, 0));
+    syncAdminRoute();
+  }).catch((e) => { if ($("lgE") && location.hash === "#orders") $("lgE").textContent = e.message || String(e); });
 })();
