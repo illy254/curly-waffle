@@ -10,7 +10,8 @@
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
   <script>
     (async function () {
-      const source = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index-9-reference.html.html";
+      // Serve the latest layout, not the older reference storefront.
+      const source = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index.html.html";
 
       try {
         const response = await fetch(source, { cache: "no-store" });
@@ -23,7 +24,7 @@
           throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
         }
 
-        const integrationResponse = await fetch("./supabase-integration.js?v=orders-no-phone-20261207", { cache: "no-store" });
+        const integrationResponse = await fetch("./supabase-integration.js?v=orders-no-phone-layout-20261207", { cache: "no-store" });
         if (!integrationResponse.ok) {
           throw new Error("Integrasi Supabase gagal dimuat (HTTP " + integrationResponse.status + ")");
         }
@@ -34,7 +35,7 @@
           throw new Error("Tidak dapat menemukan kode field nomor telepon pada integrasi checkout");
         }
 
-        // Keep the existing calls safe but do not add or require a phone field.
+        // The current checkout design does not collect a phone number.
         integrationJs = integrationJs.replace(phoneFieldPattern, "  function ensurePhoneField() { return; }");
         integrationJs = integrationJs.replace("if (!order.customer_name || !order.phone)", "if (!order.customer_name)");
         integrationJs = integrationJs.replace(
