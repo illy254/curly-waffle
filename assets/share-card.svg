@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Remind Me! — Lake Bakery</title>
+  <desc id="desc">A colorful donut and bakery-themed social preview card.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffdfd0"/>
+      <stop offset="1" stop-color="#fff6ef"/>
+    </linearGradient>
+    <linearGradient id="icing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8fb1"/>
+      <stop offset="1" stop-color="#e2553b"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#4b2a8a" flood-opacity=".2"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="630" rx="40" fill="url(#bg)"/>
+  <circle cx="945" cy="315" r="225" fill="#ffd23f" opacity=".55"/>
+  <g filter="url(#shadow)" transform="translate(720 110)">
+    <circle cx="220" cy="205" r="172" fill="#e8a76c"/>
+    <circle cx="220" cy="198" r="138" fill="url(#icing)"/>
+    <path d="M98 143c22-68 82-112 147-106 33 3 48 24 72 31 24 7 54-3 72 22 17 24 7 53-4 78-14 32-16 51-20 83-6 44-39 90-84 104-47 15-83-8-111-21-26-12-66-11-89-37-23-26-1-63-4-91-3-24-10-42 21-63z" fill="#ff8fb1"/>
+    <circle cx="220" cy="205" r="67" fill="#fff6ef" stroke="#e8a76c" stroke-width="15"/>
+    <g stroke-linecap="round" stroke-width="13">
+      <path d="m134 116 22-10" stroke="#fff6ef"/>
+      <path d="m203 82 5 19" stroke="#ffd23f"/>
+      <path d="m287 111 18 13" stroke="#6ec6ff"/>
+      <path d="m333 189 21-3" stroke="#5fd6b0"/>
+      <path d="m300 278 11 18" stroke="#fff6ef"/>
+      <path d="m221 319 1 19" stroke="#ffd23f"/>
+      <path d="m133 271 18-11" stroke="#6a3fb0"/>
+      <path d="m106 198 19 5" stroke="#fff6ef"/>
+    </g>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#4b2a3a">
+    <text x="88" y="160" font-size="30" font-weight="700" letter-spacing="6">LAKE BAKERY</text>
+    <text x="82" y="270" font-size="86" font-weight="800">Remind Me!</text>
+    <text x="88" y="332" font-size="31" font-weight="600">Delight in every bite.</text>
+    <text x="90" y="420" font-size="25">Kue musiman · menu klasik · dibuat dengan cinta</text>
+  </g>
+  <rect x="88" y="480" width="235" height="66" rx="33" fill="#6a3fb0"/>
+  <text x="205" y="523" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="#fff6ef">LIHAT MENU  →</text>
+</svg>
