@@ -63,28 +63,11 @@
     if ($("rf")) $("rf").hidden = false;
   }
 
-  // Replace the reference HTML's local-storage admin renderer and gate.
   window.gate = gate;
   window.drawO = renderOrders;
 
-  function ensurePhoneField() {
-    const box = $("coBox"), name = $("nm");
-    if (!box || !name || $("hp")) return;
-    const label = document.createElement("label");
-    label.htmlFor = "hp";
-    label.textContent = "No. HP / WhatsApp";
-    const input = document.createElement("input");
-    input.type = "tel";
-    input.id = "hp";
-    input.autocomplete = "tel";
-    input.required = true;
-    input.style.width = "100%";
-    name.insertAdjacentElement("afterend", label);
-    label.insertAdjacentElement("afterend", input);
-  }
-  const checkoutObserver = new MutationObserver(ensurePhoneField);
-  if ($("coBox")) checkoutObserver.observe($("coBox"), { childList: true, subtree: true });
-  ensurePhoneField();
+  // Phone number is intentionally optional and is not added to the checkout UI.
+  function ensurePhoneField() { return; }
 
   function itemRows() {
     const rows = [];
@@ -100,7 +83,6 @@
   }
 
   function readCheckout() {
-    ensurePhoneField();
     const method = document.querySelector('input[name="md"]:checked');
     const payment = document.querySelector('input[name="py"]:checked');
     const addressField = $("ad");
@@ -109,7 +91,7 @@
     const total = rows.reduce((sum, item) => sum + item.subtotal, 0);
     return {
       customer_name: $("nm") ? $("nm").value.trim() : "",
-      phone: $("hp") ? $("hp").value.trim() : "",
+      phone: null,
       pickup_method: method ? method.value : "Susun Lantai",
       payment_method: payment ? payment.value : "QRIS",
       location: accessLocation || null,
@@ -126,8 +108,8 @@
 
   async function submitCheckout() {
     const button = $("pay"), error = $("err"), order = readCheckout();
-    if (!order.customer_name || !order.phone) {
-      if (error) error.textContent = !order.customer_name ? "Isi nama TikTok dulu." : "Isi nomor HP / WhatsApp dulu.";
+    if (!order.customer_name) {
+      if (error) error.textContent = "Isi nama TikTok dulu.";
       return;
     }
     if (!order.items.length) { if (error) error.textContent = "Cart kosong. Tambahkan menu terlebih dahulu."; return; }
@@ -143,7 +125,7 @@
         id,
         created_at: new Date().toISOString(),
         customer_name: order.customer_name,
-        phone: order.phone,
+        phone: null,
         pickup_method: order.pickup_method,
         payment_method: order.payment_method,
         location: order.location,
@@ -159,7 +141,7 @@
       if (typeof cart !== "undefined") { cart = {}; if (typeof upd === "function") upd(); }
       const box = $("coBox");
       if (box) {
-        box.innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Terima kasih, ' + esc(customer) + '.</p><p>Kode pesanan: <b>' + esc(id) + '</b></p><p>Kami akan menghubungimu melalui WhatsApp untuk konfirmasi.</p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
+        box.innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Terima kasih, ' + esc(customer) + '.</p><p>Kode pesanan: <b>' + esc(id) + '</b></p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
         box.querySelector(".x").onclick = () => { const modal = $("co"); if (modal) modal.classList.remove("on"); };
         $("supabaseDone").onclick = () => { const modal = $("co"); if (modal) modal.classList.remove("on"); if (location.hash !== "#top") location.hash = "top"; };
       }
@@ -219,7 +201,7 @@
   }
 
   function renderOrders() {
-    if (!admin || !$ ("olist")) return;
+    if (!admin || !$("olist")) return;
     const list = $("olist"), stats = $("stats"), visible = filteredOrders();
     const count = (status) => orders.filter((o) => o.status === status).length;
     if (stats) stats.innerHTML = '<div class="sc"><span>📦</span><b>' + orders.length + '</b><small>pesanan</small></div><div class="sc"><span>💰</span><b>' + money(orders.reduce((sum, o) => sum + o.total, 0)) + '</b><small>total</small></div>';
@@ -239,7 +221,7 @@
   function showPreview(id) {
     const o = orders.find((order) => order.id === id);
     if (!o || !$("pvBox") || !$("pv")) return;
-    $("pvBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><h3 style="font-size:30px">' + esc(o.id) + '</h3><p class="pvm">' + esc(dateLabel(o.created_at, true)) + '</p><div class="pvs"><select class="ss ' + statusClass(o.status) + '" data-supa-status="' + esc(o.id) + '" aria-label="Status pesanan">' + states.map((s) => '<option value="' + esc(s) + '"' + (s === o.status ? ' selected' : '') + '>' + esc(s) + '</option>').join("") + '</select></div><h4>Data pelanggan</h4><dl class="pvd"><dt>TikTok</dt><dd>' + esc(o.customer_name) + '</dd><dt>No. HP</dt><dd>' + esc(o.phone) + '</dd><dt>Pengambilan</dt><dd>' + esc(o.pickup_method) + '</dd><dt>Pembayaran</dt><dd>' + esc(o.payment_method) + '</dd>' + (o.location ? '<dt>Lokasi</dt><dd>' + esc(o.location) + '</dd>' : '') + (o.address ? '<dt>Alamat</dt><dd>' + esc(o.address) + '</dd>' : '') + (o.notes ? '<dt>Catatan</dt><dd>' + esc(o.notes) + '</dd>' : '') + '</dl><h4>Isi pesanan</h4><div class="pvi">' + o.items.map((item, index) => '<label class="pvr' + (item.ready ? ' ok' : '') + '"><input type="checkbox" data-supa-ready="' + esc(o.id) + '" data-index="' + index + '"' + (item.ready ? ' checked' : '') + '><span>' + item.quantity + '× ' + esc(item.name) + '</span><b>' + money(item.subtotal) + '</b></label>').join("") + '</div><div class="tot"><span>Total</span><span>' + money(o.total) + '</span></div><p class="pva"><button class="pill out" data-supa-action="copy" data-id="' + esc(o.id) + '">Salin pesanan</button></p>';
+    $("pvBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><h3 style="font-size:30px">' + esc(o.id) + '</h3><p class="pvm">' + esc(dateLabel(o.created_at, true)) + '</p><div class="pvs"><select class="ss ' + statusClass(o.status) + '" data-supa-status="' + esc(o.id) + '" aria-label="Status pesanan">' + states.map((s) => '<option value="' + esc(s) + '"' + (s === o.status ? ' selected' : '') + '>' + esc(s) + '</option>').join("") + '</select></div><h4>Data pelanggan</h4><dl class="pvd"><dt>TikTok</dt><dd>' + esc(o.customer_name) + '</dd><dt>No. HP</dt><dd>' + esc(o.phone || "-") + '</dd><dt>Pengambilan</dt><dd>' + esc(o.pickup_method) + '</dd><dt>Pembayaran</dt><dd>' + esc(o.payment_method) + '</dd>' + (o.location ? '<dt>Lokasi</dt><dd>' + esc(o.location) + '</dd>' : '') + (o.address ? '<dt>Alamat</dt><dd>' + esc(o.address) + '</dd>' : '') + (o.notes ? '<dt>Catatan</dt><dd>' + esc(o.notes) + '</dd>' : '') + '</dl><h4>Isi pesanan</h4><div class="pvi">' + o.items.map((item, index) => '<label class="pvr' + (item.ready ? ' ok' : '') + '"><input type="checkbox" data-supa-ready="' + esc(o.id) + '" data-index="' + index + '"' + (item.ready ? ' checked' : '') + '><span>' + item.quantity + '× ' + esc(item.name) + '</span><b>' + money(item.subtotal) + '</b></label>').join("") + '</div><div class="tot"><span>Total</span><span>' + money(o.total) + '</span></div><p class="pva"><button class="pill out" data-supa-action="copy" data-id="' + esc(o.id) + '">Salin pesanan</button></p>';
     $("pvBox").querySelector(".x").onclick = () => $("pv").classList.remove("on");
     $("pv").classList.add("on");
   }
@@ -247,7 +229,7 @@
   function showRecap() {
     const active = orders.filter((o) => o.status !== "Selesai"), remaining = new Map();
     active.forEach((o) => o.items.forEach((item) => { if (!item.ready) remaining.set(item.name, (remaining.get(item.name) || 0) + item.quantity); }));
-    if (!$ ("pvBox") || !$ ("pv")) return;
+    if (!$("pvBox") || !$("pv")) return;
     $("pvBox").innerHTML = '<button class="x" aria-label="Tutup">×</button><h3 style="font-size:30px">Rekap pesanan</h3><p class="pvm">' + active.length + ' pesanan aktif · ' + money(active.reduce((sum, o) => sum + o.total, 0)) + '</p><h4>Menu yang perlu disiapkan</h4>' + (remaining.size ? Array.from(remaining.entries()).sort((a, b) => b[1] - a[1]).map(([name, quantity]) => '<div class="ci"><span>' + esc(name) + '</span><b>' + quantity + '×</b></div>').join("") : '<p>Semua menu sudah siap.</p>');
     $("pvBox").querySelector(".x").onclick = () => $("pv").classList.remove("on");
     $("pv").classList.add("on");
@@ -345,7 +327,7 @@
   async function copyOrder(id) {
     const order = orders.find((item) => item.id === id);
     if (!order) return;
-    const text = [order.id, "TikTok: " + order.customer_name, "HP: " + order.phone, order.pickup_method + " · " + order.payment_method, order.location ? "Lokasi: " + order.location : "", ...order.items.map((item) => item.quantity + "× " + item.name), "Total: " + money(order.total), "Status: " + order.status].filter(Boolean).join("\n");
+    const text = [order.id, "TikTok: " + order.customer_name, order.phone ? "HP: " + order.phone : "", order.pickup_method + " · " + order.payment_method, order.location ? "Lokasi: " + order.location : "", ...order.items.map((item) => item.quantity + "× " + item.name), "Total: " + money(order.total), "Status: " + order.status].filter(Boolean).join("\n");
     try { await navigator.clipboard.writeText(text); toast("Pesanan disalin."); }
     catch (_) { toast("Clipboard tidak tersedia di browser ini."); }
   }
