@@ -8,39 +8,38 @@
 </head>
 <body>
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
+
   <script>
     (async function () {
       const source = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index-9-reference.html.html";
+
       try {
         const response = await fetch(source, { cache: "no-store" });
-        if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
+        if (!response.ok) {
+          throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
+        }
+
         const html = await response.text();
-        if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
+        if (!html.includes('id="coBox"') || !html.includes('id="olist"')) {
+          throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
+        }
 
-        const integrationResponse = await fetch("./supabase-integration.js?v=orders-no-phone-20261206", { cache: "no-store" });
-        if (!integrationResponse.ok) throw new Error("Integrasi Supabase gagal dimuat (HTTP " + integrationResponse.status + ")");
-        let integrationJs = await integrationResponse.text();
-
-        // The storefront checkout does not require or collect a phone number.
-        integrationJs = integrationJs.replace(
-          /  function ensurePhoneField\(\) \{[\s\S]*?\n  \}\n  const checkoutObserver = new MutationObserver\(ensurePhoneField\);\n  if \(\$\("coBox"\)\) checkoutObserver.observe\(\$\("coBox"\), \{ childList: true, subtree: true \}\);\n  ensurePhoneField\(\);/,
-          "  function ensurePhoneField() {}"
-        );
-        integrationJs = integrationJs.replace("if (!order.customer_name || !order.phone)", "if (!order.customer_name)");
-        integrationJs = integrationJs.replace(
-          '!order.customer_name ? "Isi nama TikTok dulu." : "Isi nomor HP / WhatsApp dulu."',
-          '"Isi nama TikTok dulu."'
-        );
-        integrationJs = integrationJs.replace("phone: order.phone,", "phone: order.phone || null,");
-        if (integrationJs.includes("function ensurePhoneField() {")) throw new Error("Tidak dapat menonaktifkan field nomor telepon pada integrasi checkout");
-        if (integrationJs.includes("!order.customer_name || !order.phone")) throw new Error("Validasi nomor telepon masih aktif di integrasi checkout");
-
-        const integrationTag = "<script>" + integrationJs.replace(/<\/script/gi, "<\\/script") + "</script>";
         document.open();
-        document.write(html.replace(/<\/body\s*>/i, integrationTag + "</body>"));
+        document.write(html);
         document.close();
+
+        const script = document.createElement("script");
+        script.src = "./supabase-integration.js?v=orders-no-phone-20261207";
+        script.async = false;
+        document.body.appendChild(script);
       } catch (error) {
-        document.body.innerHTML = '<main style="font-family:system-ui;padding:2rem"><h1>Remind Me! gagal dimuat</h1><p>' + String(error.message || error).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]; }) + '</p></main>';
+        document.body.innerHTML =
+          '<main style="font-family:system-ui;padding:2rem">' +
+          "<h1>Remind Me! gagal dimuat</h1>" +
+          "<p>" + String(error.message || error).replace(/[&<>"']/g, function (character) {
+            return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character];
+          }) + "</p>" +
+          "</main>";
       }
     })();
   </script>
