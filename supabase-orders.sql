@@ -1,18 +1,16 @@
 -- Supabase orders schema and RLS policies.
 -- Run as the table owner / postgres in the correct Supabase project.
--- Does not remove order data. Phone is optional at checkout.
+-- Existing rows are preserved. Phone is optional for new checkouts.
 
 begin;
 
--- Keep the column available for legacy rows, but allow new orders without a phone number.
 alter table public.orders alter column phone drop not null;
+alter table public.orders enable row level security;
 
--- Ensure the client roles have only the required table privileges.
 grant usage on schema public to anon, authenticated;
 grant insert on table public.orders to anon, authenticated;
 grant select, update, delete on table public.orders to authenticated;
 
--- Remove prior checkout policies, including the one that required a phone number.
 drop policy if exists "orders_public_insert" on public.orders;
 drop policy if exists "orders_public_checkout_insert" on public.orders;
 
@@ -30,7 +28,6 @@ with check (
   and total is not null
 );
 
--- Admin-only access to read/change/remove orders.
 drop policy if exists "orders_admin_select" on public.orders;
 create policy "orders_admin_select"
 on public.orders
