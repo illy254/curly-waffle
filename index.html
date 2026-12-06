@@ -8,6 +8,7 @@
   <meta name="description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
   <link rel="canonical" href="https://illy254.github.io/curly-waffle/">
   <link rel="icon" type="image/svg+xml" href="https://illy254.github.io/curly-waffle/assets/donut.svg">
+
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Remind Me! — Lake Bakery">
   <meta property="og:title" content="Remind Me! — Lake Bakery">
@@ -17,6 +18,7 @@
   <meta property="og:image:type" content="image/svg+xml">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Remind Me! — Lake Bakery">
   <meta name="twitter:description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
@@ -27,42 +29,33 @@
   <script>
     (async function () {
       const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index.html.html";
-      const integrationUrl = "./supabase-integration.js?v=checkout-optional-phone-20261207";
+
       try {
-        const layoutResponse = await fetch(layoutUrl, { cache: "no-store" });
-        if (!layoutResponse.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + layoutResponse.status + ")");
-        const html = await layoutResponse.text();
-        if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) {
-          throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
+        const response = await fetch(layoutUrl, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
         }
 
-        const integrationResponse = await fetch(integrationUrl, { cache: "no-store" });
-        if (!integrationResponse.ok) throw new Error("Integrasi Supabase gagal dimuat (HTTP " + integrationResponse.status + ")");
-        let integrationJs = await integrationResponse.text();
-
-        // The layout already omits the phone field. Disable the older integration's
-        // field injector and required-phone validation so checkout remains optional.
-        const phoneInjector = /function ensurePhoneField\(\)\s*\{[\s\S]*?const checkoutObserver = new MutationObserver\(ensurePhoneField\);[\s\S]*?ensurePhoneField\(\);/;
-        if (!phoneInjector.test(integrationJs)) throw new Error("Kode field HP pada integrasi Supabase berubah; checkout tidak dimuat untuk mencegah validasi yang salah");
-        integrationJs = integrationJs.replace(phoneInjector, "function ensurePhoneField() { return; }");
-        integrationJs = integrationJs.replace("if (!order.customer_name || !order.phone)", "if (!order.customer_name)");
-        integrationJs = integrationJs.replace(
-          '!order.customer_name ? "Isi nama TikTok dulu." : "Isi nomor HP / WhatsApp dulu."',
-          '"Isi nama TikTok dulu."'
-        );
-        integrationJs = integrationJs.replace("phone: order.phone,", "phone: order.phone || null,");
-        if (integrationJs.includes("!order.customer_name || !order.phone")) {
-          throw new Error("Validasi nomor HP masih aktif pada checkout");
+        const html = await response.text();
+        if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) {
+          throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
         }
 
         document.open();
         document.write(html);
         document.close();
-        const integrationScript = document.createElement("script");
-        integrationScript.textContent = integrationJs;
-        document.body.appendChild(integrationScript);
+
+        const script = document.createElement("script");
+        script.src = "./supabase-integration.js?v=ff6f8a4-20261207";
+        script.async = false;
+        document.body.appendChild(script);
       } catch (error) {
-        document.body.innerHTML = '<main style="font-family:system-ui;padding:2rem"><h1>Remind Me! gagal dimuat</h1><p>' + String(error.message || error).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]; }) + '</p></main>';
+        document.body.innerHTML =
+          '<main style="font-family:system-ui;padding:2rem">' +
+          "<h1>Remind Me! gagal dimuat</h1>" +
+          "<p>" + String(error.message || error).replace(/[&<>"']/g, function (character) {
+            return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character];
+          }) + "</p></main>";
       }
     })();
   </script>
