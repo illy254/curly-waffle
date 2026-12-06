@@ -16,9 +16,9 @@
         if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
         const html = await response.text();
         if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
-        const integration = '<script src="./supabase-integration.js?v=orders-ui-20261205"><\\/script>';
+        const integration = '<script src="./supabase-integration.js?v=orders-ui-20261206"><\/script>';
         document.open();
-        document.write(html.replace(/<\\/body\\s*>/i, integration + "</body>"));
+        document.write(html.replace(/<\/body\s*>/i, integration + "</body>"));
         document.close();
       } catch (error) {
         document.body.innerHTML = '<main style="font-family:system-ui;padding:2rem"><h1>Remind Me! gagal dimuat</h1><p>' + String(error.message || error).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]; }) + '</p></main>';
