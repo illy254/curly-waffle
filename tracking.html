@@ -15,64 +15,30 @@
     <div class="donut" aria-hidden="true">🍩</div>
     <h1>Lacak pesanan</h1>
     <p>Masukkan nomor ID pesanan dari konfirmasi checkout untuk melihat status terbaru, termasuk menu yang sudah disiapkan.</p>
-    <form id="tracking-form">
-      <label for="order-id">Nomor ID pesanan</label>
-      <input id="order-id" name="orderId" autocomplete="off" placeholder="Contoh: RM-MXC257A44TZUD" required maxlength="80">
-      <button id="lookup" type="submit">Cari pesanan</button>
-      <a class="back" href="./">Kembali ke toko</a>
-    </form>
+    <form id="tracking-form"><label for="order-id">Nomor ID pesanan</label><input id="order-id" name="orderId" autocomplete="off" placeholder="Contoh: RM-MXC257A44TZUD" required maxlength="80"><button id="lookup" type="submit">Cari pesanan</button><a class="back" href="./">Kembali ke toko</a></form>
     <div id="result" aria-live="polite"></div>
-    <p class="muted">Checklist diperbarui mengikuti perubahan yang disimpan Admin. Informasi pelanggan yang sensitif tidak ditampilkan.</p>
+    <p class="muted">Checklist diperbarui mengikuti perubahan yang disimpan Admin. Nama TikTok ditampilkan agar pesanan mudah dikenali.</p>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    const sb = window.supabase.createClient("https://eedlpkrxndlhvzraevkc.supabase.co", "sb_publishable_fx7qBiPijwKVs8bJ2MQwXA_yBNee030");
-    const form = document.getElementById("tracking-form");
-    const input = document.getElementById("order-id");
-    const result = document.getElementById("result");
-    const button = document.getElementById("lookup");
-    const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-    const money = (value) => "Rp" + Number(value || 0).toLocaleString("id-ID");
-
-    async function lookup() {
-      const id = input.value.trim().toUpperCase();
-      if (!id) return;
-      button.disabled = true;
-      button.textContent = "Mencari…";
-      result.innerHTML = "";
-      try {
-        const { data, error } = await sb.rpc("track_order", { p_order_id: id });
-        if (error) throw error;
-        const order = Array.isArray(data) ? data[0] : data;
-        if (!order) {
-          result.innerHTML = '<p class="error">Pesanan tidak ditemukan. Periksa kembali nomor ID.</p>';
-          return;
-        }
-        const items = Array.isArray(order.items) ? order.items : [];
-        let readyCount = 0;
-        const itemsHtml = items.map((item) => {
-          const isString = typeof item === "string";
-          const name = isString ? item : (item.name || item.n || "Menu");
-          const quantity = isString ? 1 : (item.quantity || item.q || 1);
-          const ready = !isString && Boolean(item.ready ?? item.ok ?? false);
-          if (ready) readyCount += 1;
-          return '<li class="item' + (ready ? ' ready' : '') + '"><span class="item-mark" aria-label="' + (ready ? 'Siap' : 'Belum siap') + '">' + (ready ? '✓' : '') + '</span><span class="item-name">' + esc(quantity + '× ' + name) + '</span><span class="item-state">' + (ready ? 'Siap' : 'Belum siap') + '</span></li>';
-        }).join("");
-        const createdAt = order.created_at ? new Date(order.created_at).toLocaleString("id-ID") : "-";
-        const progress = items.length ? '<p class="progress">' + readyCount + ' dari ' + items.length + ' jenis menu sudah siap</p>' : '';
-        result.innerHTML = '<section class="result"><h2>Pesanan ditemukan</h2><p>ID: <b>' + esc(order.id) + '</b></p><p>Status: <span class="status">' + esc(order.status || 'Baru') + '</span></p><p>Waktu: ' + esc(createdAt) + '</p><p>Pengambilan: ' + esc(order.pickup_method || '-') + '</p><h3>Checklist menu</h3>' + progress + '<ul class="items">' + itemsHtml + '</ul><p><b>Total: ' + money(order.total) + '</b></p></section>';
-      } catch (error) {
-        result.innerHTML = '<p class="error">Tracking gagal dimuat. Pastikan fungsi track_order sudah diperbarui di Supabase, lalu coba lagi.</p>';
-        console.error("Order tracking error:", error);
-      } finally {
-        button.disabled = false;
-        button.textContent = "Cari pesanan";
-      }
+    const sb=window.supabase.createClient("https://eedlpkrxndlhvzraevkc.supabase.co","sb_publishable_fx7qBiPijwKVs8bJ2MQwXA_yBNee030");
+    const form=document.getElementById("tracking-form"),input=document.getElementById("order-id"),result=document.getElementById("result"),button=document.getElementById("lookup");
+    const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    const money=v=>"Rp"+Number(v||0).toLocaleString("id-ID");
+    async function lookup(){
+      const id=input.value.trim().toUpperCase();if(!id)return;
+      button.disabled=true;button.textContent="Mencari…";result.innerHTML="";
+      try{
+        const {data,error}=await sb.rpc("track_order",{p_order_id:id});if(error)throw error;
+        const order=Array.isArray(data)?data[0]:data;
+        if(!order){result.innerHTML='<p class="error">Pesanan tidak ditemukan. Periksa kembali nomor ID.</p>';return}
+        const items=Array.isArray(order.items)?order.items:[];let readyCount=0;
+        const itemsHtml=items.map(item=>{const isString=typeof item==="string",name=isString?item:(item.name||item.n||"Menu"),quantity=isString?1:(item.quantity||item.q||1),ready=!isString&&Boolean(item.ready??item.ok??false);if(ready)readyCount++;return '<li class="item'+(ready?' ready':'')+'"><span class="item-mark" aria-label="'+(ready?'Siap':'Belum siap')+'">'+(ready?'✓':'')+'</span><span class="item-name">'+esc(quantity+'× '+name)+'</span><span class="item-state">'+(ready?'Siap':'Belum siap')+'</span></li>'}).join("");
+        const created=order.created_at?new Date(order.created_at).toLocaleString("id-ID"):"-",progress=items.length?'<p class="progress">'+readyCount+' dari '+items.length+' jenis menu sudah siap</p>':'';
+        result.innerHTML='<section class="result"><h2>Pesanan ditemukan</h2><p>ID: <b>'+esc(order.id)+'</b></p><p>Nama TikTok: <b>'+esc(order.customer_name||'-')+'</b></p><p>Status: <span class="status">'+esc(order.status||'Baru')+'</span></p><p>Waktu: '+esc(created)+'</p><p>Pengambilan: '+esc(order.pickup_method||'-')+'</p><h3>Checklist menu</h3>'+progress+'<ul class="items">'+itemsHtml+'</ul><p><b>Total: '+money(order.total)+'</b></p></section>';
+      }catch(error){result.innerHTML='<p class="error">Tracking gagal dimuat. Pastikan fungsi track_order sudah diperbarui di Supabase, lalu coba lagi.</p>';console.error("Order tracking error:",error)}finally{button.disabled=false;button.textContent="Cari pesanan"}
     }
-
-    form.addEventListener("submit", (event) => { event.preventDefault(); lookup(); });
-    const orderIdFromUrl = new URLSearchParams(location.search).get("id");
-    if (orderIdFromUrl) { input.value = orderIdFromUrl; lookup(); }
+    form.addEventListener("submit",event=>{event.preventDefault();lookup()});const q=new URLSearchParams(location.search).get("id");if(q){input.value=q;lookup()}
   </script>
 </body>
 </html>
