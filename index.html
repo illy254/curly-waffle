@@ -8,7 +8,6 @@
   <meta name="description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
   <link rel="canonical" href="https://illy254.github.io/curly-waffle/">
   <link rel="icon" type="image/svg+xml" href="https://illy254.github.io/curly-waffle/assets/donut.svg">
-
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Remind Me! — Lake Bakery">
   <meta property="og:title" content="Remind Me! — Lake Bakery">
@@ -18,7 +17,6 @@
   <meta property="og:image:type" content="image/svg+xml">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Remind Me! — Lake Bakery">
   <meta name="twitter:description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
@@ -29,33 +27,28 @@
   <script>
     (async function () {
       const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index.html.html";
-
       try {
         const response = await fetch(layoutUrl, { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
-        }
-
+        if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
         const html = await response.text();
         if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) {
           throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
         }
-
         document.open();
         document.write(html);
         document.close();
-
-        const script = document.createElement("script");
-        script.src = "./supabase-integration.js?v=ff6f8a4-20261207";
-        script.async = false;
-        document.body.appendChild(script);
+        const integration = document.createElement("script");
+        integration.src = "./supabase-integration.js?v=ff6f8a4-20261207";
+        integration.async = false;
+        integration.onload = function () {
+          const tools = document.createElement("script");
+          tools.src = "./order-tools.js?v=1";
+          tools.async = false;
+          document.body.appendChild(tools);
+        };
+        document.body.appendChild(integration);
       } catch (error) {
-        document.body.innerHTML =
-          '<main style="font-family:system-ui;padding:2rem">' +
-          "<h1>Remind Me! gagal dimuat</h1>" +
-          "<p>" + String(error.message || error).replace(/[&<>"']/g, function (character) {
-            return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character];
-          }) + "</p></main>";
+        document.body.innerHTML = '<main style="font-family:system-ui;padding:2rem"><h1>Remind Me! gagal dimuat</h1><p>' + String(error.message || error).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]; }) + '</p></main>';
       }
     })();
   </script>
