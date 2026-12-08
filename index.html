@@ -40,12 +40,18 @@
         integration.async = false;
         integration.onload = function () {
           const tools = document.createElement("script");
-          tools.src = "./order-tools.js?v=3";
+          tools.src = "./order-tools.js?v=4";
           tools.async = false;
           tools.onload = function () {
             const usability = document.createElement("script");
             usability.src = "./storefront-usability.js?v=1";
             usability.async = false;
+            usability.onload = function () {
+              const navStyle = document.createElement("script");
+              navStyle.src = "./tracking-nav-style.js?v=1";
+              navStyle.async = false;
+              document.body.appendChild(navStyle);
+            };
             document.body.appendChild(usability);
           };
           document.body.appendChild(tools);
