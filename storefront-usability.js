@@ -8,11 +8,12 @@
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = `
-      /* Cart: allow a precise quantity entry while retaining the +/- controls. */
+      /* Cart: keep only the manual quantity input and the +/- controls. */
       #cartBox .ci{align-items:center;gap:12px}
       #cartBox .ci>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
       #cartBox .ci .qty{display:inline-flex;align-items:center;gap:7px;flex:none}
-      #cartBox .manual-quantity{width:64px;min-width:64px;height:36px;padding:4px 6px;border:1px solid var(--teal,#235a5a);border-radius:8px;background:var(--card,#fff6ef);color:var(--ink,#235a5a);font:700 14px Nunito,system-ui,sans-serif;text-align:center}
+      #cartBox .manual-quantity{width:64px;min-width:64px;height:36px;padding:4px 6px;border:1px solid var(--teal,#235a5a);border-radius:8px;background:var(--card,#fff6ef);color:var(--ink,#235a5a);font:700 14px Nunito,system-ui,sans-serif;text-align:center;-moz-appearance:textfield}
+      #cartBox .manual-quantity::-webkit-inner-spin-button,#cartBox .manual-quantity::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
       #cartBox .qty button{width:36px;height:36px;flex:none}
       /* Keep the category sidebar readable, with its width adapting to the viewport. */
       #side.side{width:clamp(230px,26vw,310px);min-width:230px;max-width:310px;padding:16px 14px;overflow:visible}
@@ -44,35 +45,56 @@
     if (!cart) return;
     cart.querySelectorAll(".ci").forEach((row) => {
       const controls = row.querySelector(".qty");
-      if (!controls || controls.querySelector(".manual-quantity")) return;
-      const itemId = getCartItemId(row);
-      if (!itemId) return;
+      if (!controls) return;
+
       const buttons = Array.from(controls.querySelectorAll("button"));
       const minus = buttons.find((button) => button.hasAttribute("data-d"));
       const plus = buttons.find((button) => button.hasAttribute("data-u"));
       if (!minus || !plus) return;
-      const countNode = Array.from(controls.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
-      const current = Number(countNode && countNode.textContent.trim()) || 1;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.className = "manual-quantity";
-      input.min = "1";
-      input.max = String(MAX_QUANTITY);
-      input.step = "1";
-      input.inputMode = "numeric";
+
+      const itemId = getCartItemId(row);
+      if (!itemId) return;
+
+      let input = controls.querySelector(".manual-quantity");
+      const oldCountNode = Array.from(controls.childNodes).find((node) =>
+        node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+      );
+      const current = Number(oldCountNode && oldCountNode.textContent.trim()) ||
+        (input ? Number(input.value) : 1);
+
+      if (oldCountNode) oldCountNode.remove();
+
+      if (!input) {
+        input = document.createElement("input");
+        input.type = "number";
+        input.className = "manual-quantity";
+        input.min = "1";
+        input.max = String(MAX_QUANTITY);
+        input.step = "1";
+        input.inputMode = "numeric";
+        input.setAttribute("aria-label", "Ketik jumlah pesanan");
+        input.title = "Ketik jumlah yang diinginkan";
+        input.dataset.itemId = itemId;
+        input.addEventListener("click", (event) => event.stopPropagation());
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            input.blur();
+          }
+        });
+        controls.insertBefore(input, plus);
+      }
+
       input.value = String(current);
-      input.setAttribute("aria-label", "Ketik jumlah pesanan");
-      input.title = "Ketik jumlah yang diinginkan";
+      input.defaultValue = String(current);
       input.dataset.itemId = itemId;
-      input.addEventListener("click", (event) => event.stopPropagation());
-      input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); input.blur(); } });
-      controls.insertBefore(input, plus);
     });
   }
 
   document.addEventListener("change", (event) => {
     const input = event.target.closest && event.target.closest("#cartBox .manual-quantity");
     if (!input) return;
+
     const requested = Number(input.value);
     if (!Number.isSafeInteger(requested) || requested < 1 || requested > MAX_QUANTITY) {
       input.setCustomValidity("Masukkan angka bulat antara 1 dan " + MAX_QUANTITY + ".");
@@ -80,13 +102,16 @@
       input.value = input.defaultValue;
       return;
     }
+
     input.setCustomValidity("");
     const row = input.closest(".ci");
     const id = input.dataset.itemId;
-    const currentText = row && Array.from(row.querySelector(".qty").childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
-    const current = Number(currentText && currentText.textContent.trim()) || 1;
+    if (!row) return;
+
+    const current = Number(input.defaultValue) || 1;
     if (requested === current) return;
     if (typeof window.add !== "function" || typeof window.showCart !== "function") return;
+
     window.add(id, requested - current);
     window.showCart();
   }, true);
@@ -100,6 +125,10 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
-  else init();
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
 })();
