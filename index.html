@@ -20,57 +20,80 @@
         let html = await response.text();
         if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
 
-        // Insert a separate stylesheet into <head>; do not nest a <style> tag
-        // inside the layout's existing stylesheet.
         const sidebarFix = `<style id="sidebar-box-fix">
           #menuwrap.cl #side.side {
-            box-sizing:border-box!important;
-            display:flex!important;
-            flex-direction:column!important;
-            align-items:stretch!important;
-            gap:4px!important;
-            width:100%!important;
-            min-width:0!important;
-            max-width:none!important;
-            height:auto!important;
-            min-height:0!important;
-            margin:12px!important;
-            padding:16px!important;
-            overflow:visible!important;
-            border:2px solid #2b2140!important;
-            border-radius:24px!important;
-            background:var(--bg,#fffaf4)!important;
+            box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+            align-items:stretch!important;gap:4px!important;width:100%!important;min-width:0!important;
+            max-width:none!important;height:auto!important;min-height:0!important;margin:12px!important;
+            padding:16px!important;overflow:visible!important;border:2px solid #2b2140!important;
+            border-radius:24px!important;background:var(--bg,#fffaf4)!important;
             box-shadow:0 12px 28px -12px rgba(43,33,64,.4)!important;
           }
-          #menuwrap.cl #side.side .sh {display:block!important;grid-column:auto!important;margin:0 0 6px!important}
-          #menuwrap.cl #side.side a {
-            display:flex!important;align-items:center!important;flex:none!important;
-            width:100%!important;min-width:0!important;white-space:normal!important;
-            overflow-wrap:anywhere!important;border:0!important;border-radius:12px!important;
-            padding:8px 9px!important;text-align:left!important;
-          }
-          @media(min-width:900px){
-            #menuwrap.cl {grid-template-columns:minmax(230px,310px) minmax(0,1fr)!important}
-            #menuwrap.cl #side.side {margin:24px 0 24px 12px!important;width:calc(100% - 12px)!important}
-          }
-          @media(max-width:899px){
-            #menuwrap.cl {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
-            #menuwrap.cl #side.side {margin:12px!important;width:calc(100% - 24px)!important}
-          }
-          #snow,.sf,.fx {display:none!important;animation:none!important}
+          #menuwrap.cl #side.side .sh{display:block!important;grid-column:auto!important;margin:0 0 6px!important}
+          #menuwrap.cl #side.side a{display:flex!important;align-items:center!important;flex:none!important;
+            width:100%!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere!important;
+            border:0!important;border-radius:12px!important;padding:8px 9px!important;text-align:left!important}
+          @media(min-width:900px){#menuwrap.cl{grid-template-columns:minmax(230px,310px) minmax(0,1fr)!important}
+            #menuwrap.cl #side.side{margin:24px 0 24px 12px!important;width:calc(100% - 12px)!important}}
+          @media(max-width:899px){#menuwrap.cl{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+            #menuwrap.cl #side.side{margin:12px!important;width:calc(100% - 24px)!important}}
+          #snow,.sf,.fx{display:none!important;animation:none!important}
         </style>`;
         html = html.replace("</head>", sidebarFix + "</head>");
-        const mobileFix = `<style>
-          @media (max-width:640px) {
-            footer { display:grid; grid-template-columns:1fr; gap:14px; padding:28px 20px 32px; text-align:center; }
-            footer > div { width:100%; }
-            footer .logo { justify-content:center; font-size:24px; }
-            footer .fm { margin:10px 0 0; }
-            footer > .drip { height:48px !important; }
-            footer > .cream { height:32px !important; }
+
+        const mobileFix = `<style id="mobile-cream-density">
+          @media(max-width:640px){
+            footer{display:grid;grid-template-columns:1fr;gap:14px;padding:28px 20px 32px;text-align:center}
+            footer>div{width:100%}
+            footer .logo{justify-content:center;font-size:24px}
+            footer .fm{margin:10px 0 0}
+            .hero>.cream,footer>.cream{height:26px!important}
+            footer>.drip{height:26px!important}
           }
         </style>`;
         html = html.replace("</head>", mobileFix + "</head>");
+
+        // The layout originally draws about two dozen small scallops across a
+        // 1200-unit SVG. On phones, redraw them against the real CSS width so
+        // they stay broad and proportional instead of becoming densely packed.
+        const creamDensityFix = `<script>
+          (function(){
+            const phone=window.matchMedia("(max-width:640px)");
+            function redrawCream(){
+              document.querySelectorAll("svg.cream").forEach(function(svg){
+                const paths=Array.from(svg.querySelectorAll("path"));
+                if(!paths.length)return;
+                if(!svg.dataset.originalViewBox)svg.dataset.originalViewBox=svg.getAttribute("viewBox")||"0 0 1200 60";
+                paths.forEach(function(path,index){
+                  const key="originalPath"+index;
+                  if(!path.dataset[key])path.dataset[key]=path.getAttribute("d")||"";
+                });
+                if(!phone.matches){
+                  svg.setAttribute("viewBox",svg.dataset.originalViewBox);
+                  paths.forEach(function(path,index){path.setAttribute("d",path.dataset["originalPath"+index]);});
+                  return;
+                }
+                const width=Math.max(1,Math.round(svg.getBoundingClientRect().width||window.innerWidth));
+                svg.setAttribute("viewBox","0 0 "+width+" 60");
+                paths.forEach(function(path,index){
+                  const original=path.dataset["originalPath"+index];
+                  const match=original.match(/^M0\\s+60V([\\d.]+)/);
+                  const offset=match?Number(match[1]):40;
+                  const radii=index===0?[24,28,26]:[28,24,26];
+                  let x=0,i=0,d="M0 60V"+offset;
+                  while(x<width){const r=radii[i++%radii.length];d+="a"+r+" "+r+" 0 0 1 "+(2*r)+" 0";x+=2*r;}
+                  path.setAttribute("d",d+"V60z");
+                });
+              });
+            }
+            redrawCream();
+            window.addEventListener("resize",redrawCream,{passive:true});
+            if(phone.addEventListener)phone.addEventListener("change",redrawCream);
+            new MutationObserver(redrawCream).observe(document.body,{childList:true,subtree:true});
+          })();
+        </scr` + `ipt>`;
+        html = html.replace("</body>", creamDensityFix + "</body>");
+
         document.open();
         document.write(html);
         document.close();
@@ -82,10 +105,10 @@
           if (done) script.onload = done;
           document.body.appendChild(script);
         }
-        loadScript("./supabase-integration.js?v=sidebar-box-2", function () {
-          loadScript("./order-tools.js?v=sidebar-box-2", function () {
-            loadScript("./storefront-usability.js?v=sidebar-box-2", function () {
-              loadScript("./tracking-nav-style.js?v=sidebar-box-2");
+        loadScript("./supabase-integration.js?v=mobile-cream-density-1", function () {
+          loadScript("./order-tools.js?v=mobile-cream-density-1", function () {
+            loadScript("./storefront-usability.js?v=mobile-cream-density-1", function () {
+              loadScript("./tracking-nav-style.js?v=mobile-cream-density-1");
             });
           });
         });
