@@ -8,57 +8,49 @@
   <meta name="description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
   <link rel="canonical" href="https://illy254.github.io/curly-waffle/">
   <link rel="icon" type="image/svg+xml" href="https://illy254.github.io/curly-waffle/assets/donut.svg">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Remind Me! — Lake Bakery">
-  <meta property="og:title" content="Remind Me! — Lake Bakery">
-  <meta property="og:description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
-  <meta property="og:url" content="https://illy254.github.io/curly-waffle/">
-  <meta property="og:image" content="https://illy254.github.io/curly-waffle/assets/share-card.svg">
-  <meta property="og:image:type" content="image/svg+xml">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Remind Me! — Lake Bakery">
-  <meta name="twitter:description" content="Kue musiman dan hidangan klasik Lake Bakery. Pilih menu favoritmu dan pesan dengan mudah.">
-  <meta name="twitter:image" content="https://illy254.github.io/curly-waffle/assets/share-card.svg">
 </head>
 <body>
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
   <script>
     (async function () {
-      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index.html.html";
+      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html";
       try {
         const response = await fetch(layoutUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
-        const html = await response.text();
+        let html = await response.text();
         if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
+        const mobileFix = `<style>
+          @media (max-width:640px) {
+            footer { display:grid; grid-template-columns:1fr; gap:14px; padding:28px 20px 32px; text-align:center; }
+            footer > div { width:100%; }
+            footer .logo { justify-content:center; font-size:24px; }
+            footer .fm { margin:10px 0 0; }
+            footer > .drip { height:48px !important; }
+            footer > .cream { height:32px !important; }
+            #snow, .fx { display:none !important; }
+          }
+        </style>`;
+        html = html.replace("</style>", mobileFix + "</style>");
         document.open();
         document.write(html);
         document.close();
-        const integration = document.createElement("script");
-        integration.src = "./supabase-integration.js?v=ff6f8a4-20261207";
-        integration.async = false;
-        integration.onload = function () {
-          const tools = document.createElement("script");
-          tools.src = "./order-tools.js?v=4";
-          tools.async = false;
-          tools.onload = function () {
-            const usability = document.createElement("script");
-            usability.src = "./storefront-usability.js?v=1";
-            usability.async = false;
-            usability.onload = function () {
-              const navStyle = document.createElement("script");
-              navStyle.src = "./tracking-nav-style.js?v=1";
-              navStyle.async = false;
-              document.body.appendChild(navStyle);
-            };
-            document.body.appendChild(usability);
-          };
-          document.body.appendChild(tools);
-        };
-        document.body.appendChild(integration);
+
+        function loadScript(src, done) {
+          const script = document.createElement("script");
+          script.src = src;
+          script.async = false;
+          if (done) script.onload = done;
+          document.body.appendChild(script);
+        }
+        loadScript("./supabase-integration.js?v=ff6f8a4-20261207", function () {
+          loadScript("./order-tools.js?v=4", function () {
+            loadScript("./storefront-usability.js?v=1", function () {
+              loadScript("./tracking-nav-style.js?v=1");
+            });
+          });
+        });
       } catch (error) {
-        document.body.innerHTML = '<main style="font-family:system-ui;padding:2rem"><h1>Remind Me! gagal dimuat</h1><p>' + String(error.message || error).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]; }) + '</p></main>';
+        document.body.innerHTML = '<main style="font-family:system-ui;padding:2rem"><h1>Remind Me! gagal dimuat</h1><p>' + String(error.message || error).replace(/[&<>"']/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" })[c]; }) + '</p></main>';
       }
     })();
   </script>
