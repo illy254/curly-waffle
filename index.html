@@ -13,7 +13,7 @@
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
   <script>
     (async function () {
-      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html?menu-search=1";
+      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html?menu-search=2";
       try {
         const response = await fetch(layoutUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
@@ -54,62 +54,72 @@
             footer .fm{margin:10px 0 0}
             .hero>.cream,footer>.cream,footer>.drip{height:26px!important}
           }
-          /* Search fields match Classic Cake's centered search row. */
           #sub .tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:0 0 24px}
           #sub .tools input[type=search]{width:min(100%,280px);min-width:0}
           #sub .search-empty{margin:8px 0 0}
+          #subList [hidden]{display:none!important}
         </style>`;
         html = html.replace("</head>", mobileFix + "</head>");
 
         const subMenuSearch = `<script>
           (function(){
-            function installSubMenuSearch(){
-              const section=document.getElementById("sub");
-              const list=document.getElementById("subList");
-              if(!section||!list||section.dataset.searchReady)return;
-              section.dataset.searchReady="true";
-              const tools=document.createElement("div");
-              tools.className="tools";
-              tools.innerHTML='<input type="search" id="subQ" placeholder="Cari menu..." aria-label="Cari menu dalam kategori">';
-              const heading=section.querySelector("h2");
-              if(heading)heading.insertAdjacentElement("afterend",tools);
-              else section.insertBefore(tools,list);
-              const empty=document.createElement("p");
-              empty.className="sub search-empty";
-              empty.id="subEmpty";
-              empty.textContent="Menu tidak ditemukan. Coba kata kunci lain.";
-              empty.hidden=true;
-              list.insertAdjacentElement("afterend",empty);
-              const input=tools.querySelector("input");
-              input.addEventListener("input",function(){
-                const query=input.value.trim().toLocaleLowerCase("id");
-                let visible=0;
-                Array.from(list.children).forEach(function(item){
-                  const match=item.textContent.toLocaleLowerCase("id").includes(query);
-                  item.hidden=!match;
-                  if(match)visible++;
-                });
-                empty.hidden=visible!==0;
-              });
-            }
-            installSubMenuSearch();
-            document.addEventListener("input",function(event){
-              if(event.target&&event.target.id==="subQ")return;
-            });
-            new MutationObserver(function(){
+            function filterSubMenu(){
               const input=document.getElementById("subQ");
               const list=document.getElementById("subList");
               if(!input||!list)return;
               const query=input.value.trim().toLocaleLowerCase("id");
-              let visible=0;
-              Array.from(list.children).forEach(function(item){
-                const match=item.textContent.toLocaleLowerCase("id").includes(query);
+              const children=Array.from(list.children);
+              let matches=0;
+              let groupHeader=null;
+              let groupMatches=0;
+              function finishGroup(){
+                if(groupHeader)groupHeader.hidden=!!query&&groupMatches===0;
+              }
+              children.forEach(function(item){
+                if(item.classList.contains("gh")){
+                  finishGroup();
+                  groupHeader=item;
+                  groupMatches=0;
+                  return;
+                }
+                const match=!query||item.textContent.toLocaleLowerCase("id").includes(query);
                 item.hidden=!match;
-                if(match)visible++;
+                if(match){matches++;groupMatches++;}
               });
+              finishGroup();
               const empty=document.getElementById("subEmpty");
-              if(empty)empty.hidden=visible!==0;
-            }).observe(document.getElementById("subList"),{childList:true,subtree:true});
+              if(empty)empty.hidden=matches!==0;
+            }
+            function installSubMenuSearch(){
+              const section=document.getElementById("sub");
+              const list=document.getElementById("subList");
+              if(!section||!list)return;
+              if(!document.getElementById("subQ")){
+                const tools=document.createElement("div");
+                tools.className="tools";
+                tools.innerHTML='<input type="search" id="subQ" placeholder="Cari menu..." aria-label="Cari menu dalam kategori">';
+                const heading=section.querySelector("h2");
+                if(heading)heading.insertAdjacentElement("afterend",tools);
+                else section.insertBefore(tools,list);
+                const empty=document.createElement("p");
+                empty.className="sub search-empty";
+                empty.id="subEmpty";
+                empty.textContent="Menu tidak ditemukan. Coba kata kunci lain.";
+                empty.hidden=true;
+                list.insertAdjacentElement("afterend",empty);
+                tools.querySelector("input").addEventListener("input",filterSubMenu);
+              }
+              filterSubMenu();
+              if(!list.dataset.searchObserver){
+                list.dataset.searchObserver="true";
+                new MutationObserver(filterSubMenu).observe(list,{childList:true,subtree:true});
+              }
+            }
+            installSubMenuSearch();
+            document.addEventListener("input",function(event){
+              if(event.target&&event.target.id==="subQ")filterSubMenu();
+            });
+            new MutationObserver(installSubMenuSearch).observe(document.body,{childList:true,subtree:true});
           })();
         </scr` + `ipt>`;
         html = html.replace("</body>", subMenuSearch + "</body>");
@@ -145,10 +155,10 @@
           if (done) script.onload = done;
           document.body.appendChild(script);
         }
-        loadScript("./supabase-integration.js?v=seasonal-search-1", function () {
-          loadScript("./order-tools.js?v=seasonal-search-1", function () {
-            loadScript("./storefront-usability.js?v=seasonal-search-1", function () {
-              loadScript("./tracking-nav-style.js?v=seasonal-search-1");
+        loadScript("./supabase-integration.js?v=seasonal-search-2", function () {
+          loadScript("./order-tools.js?v=seasonal-search-2", function () {
+            loadScript("./storefront-usability.js?v=seasonal-search-2", function () {
+              loadScript("./tracking-nav-style.js?v=seasonal-search-2");
             });
           });
         });
