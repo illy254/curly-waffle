@@ -13,12 +13,53 @@
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
   <script>
     (async function () {
-      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html";
+      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html?sidebar-box=2";
       try {
         const response = await fetch(layoutUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
         let html = await response.text();
         if (!/id=["']coBox["']/.test(html) || !/id=["']olist["']/.test(html)) throw new Error("File tampilan tidak memiliki elemen checkout/Admin yang diperlukan");
+
+        // Insert a separate stylesheet into <head>; do not nest a <style> tag
+        // inside the layout's existing stylesheet.
+        const sidebarFix = `<style id="sidebar-box-fix">
+          #menuwrap.cl #side.side {
+            box-sizing:border-box!important;
+            display:flex!important;
+            flex-direction:column!important;
+            align-items:stretch!important;
+            gap:4px!important;
+            width:100%!important;
+            min-width:0!important;
+            max-width:none!important;
+            height:auto!important;
+            min-height:0!important;
+            margin:12px!important;
+            padding:16px!important;
+            overflow:visible!important;
+            border:2px solid #2b2140!important;
+            border-radius:24px!important;
+            background:var(--bg,#fffaf4)!important;
+            box-shadow:0 12px 28px -12px rgba(43,33,64,.4)!important;
+          }
+          #menuwrap.cl #side.side .sh {display:block!important;grid-column:auto!important;margin:0 0 6px!important}
+          #menuwrap.cl #side.side a {
+            display:flex!important;align-items:center!important;flex:none!important;
+            width:100%!important;min-width:0!important;white-space:normal!important;
+            overflow-wrap:anywhere!important;border:0!important;border-radius:12px!important;
+            padding:8px 9px!important;text-align:left!important;
+          }
+          @media(min-width:900px){
+            #menuwrap.cl {grid-template-columns:minmax(230px,310px) minmax(0,1fr)!important}
+            #menuwrap.cl #side.side {margin:24px 0 24px 12px!important;width:calc(100% - 12px)!important}
+          }
+          @media(max-width:899px){
+            #menuwrap.cl {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+            #menuwrap.cl #side.side {margin:12px!important;width:calc(100% - 24px)!important}
+          }
+          #snow,.sf,.fx {display:none!important;animation:none!important}
+        </style>`;
+        html = html.replace("</head>", sidebarFix + "</head>");
         const mobileFix = `<style>
           @media (max-width:640px) {
             footer { display:grid; grid-template-columns:1fr; gap:14px; padding:28px 20px 32px; text-align:center; }
@@ -27,10 +68,9 @@
             footer .fm { margin:10px 0 0; }
             footer > .drip { height:48px !important; }
             footer > .cream { height:32px !important; }
-            #snow, .sf, .fx { display:none !important; animation:none !important; }
           }
         </style>`;
-        html = html.replace("</style>", mobileFix + "</style>");
+        html = html.replace("</head>", mobileFix + "</head>");
         document.open();
         document.write(html);
         document.close();
@@ -42,10 +82,10 @@
           if (done) script.onload = done;
           document.body.appendChild(script);
         }
-        loadScript("./supabase-integration.js?v=100571d-20261209", function () {
-          loadScript("./order-tools.js?v=100571d-20261209", function () {
-            loadScript("./storefront-usability.js?v=f473232-20261209", function () {
-              loadScript("./tracking-nav-style.js?v=100571d-20261209");
+        loadScript("./supabase-integration.js?v=sidebar-box-2", function () {
+          loadScript("./order-tools.js?v=sidebar-box-2", function () {
+            loadScript("./storefront-usability.js?v=sidebar-box-2", function () {
+              loadScript("./tracking-nav-style.js?v=sidebar-box-2");
             });
           });
         });
