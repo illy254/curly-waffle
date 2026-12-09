@@ -41,21 +41,90 @@
         </style>`;
         html = html.replace("</head>", sidebarFix + "</head>");
 
-        const mobileFix = `<style id="mobile-cream-density">
+        const mobileFix = `<style id="mobile-layout-spacing">
           @media(max-width:640px){
+            /* Give the mobile nav a deliberate grid instead of cramped wrapping. */
+            nav{
+              display:grid!important;
+              grid-template-columns:repeat(6,minmax(0,1fr))!important;
+              align-items:stretch!important;
+              justify-items:stretch!important;
+              gap:7px!important;
+              padding:10px 12px!important;
+            }
+            nav>a.logo{
+              grid-column:1/-1!important;
+              justify-self:center!important;
+              width:max-content!important;
+              max-width:100%!important;
+              min-height:42px!important;
+              margin:0 0 2px!important;
+              padding:4px 14px 4px 8px!important;
+              font-size:19px!important;
+              line-height:1.1!important;
+            }
+            nav>a.logo svg{width:32px!important;height:32px!important}
+            nav a.l{
+              display:flex!important;
+              align-items:center!important;
+              justify-content:center!important;
+              grid-column:span 2!important;
+              order:0!important;
+              box-sizing:border-box!important;
+              min-width:0!important;
+              min-height:40px!important;
+              padding:7px 5px!important;
+              border-radius:999px!important;
+              font-size:clamp(11px,3.25vw,13px)!important;
+              line-height:1.15!important;
+              white-space:nowrap!important;
+              text-align:center!important;
+            }
+            nav a.l[href="#contact"]{display:flex!important}
+            nav #thBtn{
+              grid-column:span 2!important;
+              width:100%!important;
+              min-width:0!important;
+              min-height:40px!important;
+              padding:6px 8px!important;
+              font-size:15px!important;
+            }
+            nav #cartBtn{
+              grid-column:span 4!important;
+              width:100%!important;
+              min-width:0!important;
+              min-height:40px!important;
+              padding:6px 10px!important;
+              font-size:14px!important;
+            }
+            nav a[data-order-tracking-link]{
+              grid-column:1/-1!important;
+              justify-self:center!important;
+              width:min(100%,240px)!important;
+              min-height:40px!important;
+              padding:8px 12px!important;
+              font-size:12px!important;
+            }
+
+            /* Reduce large section gaps while keeping comfortable breathing room. */
+            section{padding:32px 5vw!important}
+            .hero{padding:42px 5vw 54px!important}
+            #home{padding-top:30px!important}
+            #seasonal,#sub,#classic,#how,#lain,#orders{min-height:0!important}
+            #seasonal,#sub,#classic,#lain,#orders{padding-top:32px!important;padding-bottom:34px!important}
+            .sub{margin-bottom:18px!important}
+            .list{gap:10px!important}
+            .back{margin-bottom:10px!important}
+
             footer{display:grid;grid-template-columns:1fr;gap:14px;padding:28px 20px 32px;text-align:center}
             footer>div{width:100%}
             footer .logo{justify-content:center;font-size:24px}
             footer .fm{margin:10px 0 0}
-            .hero>.cream,footer>.cream{height:26px!important}
-            footer>.drip{height:26px!important}
+            .hero>.cream,footer>.cream,footer>.drip{height:26px!important}
           }
         </style>`;
         html = html.replace("</head>", mobileFix + "</head>");
 
-        // The layout originally draws about two dozen small scallops across a
-        // 1200-unit SVG. On phones, redraw them against the real CSS width so
-        // they stay broad and proportional instead of becoming densely packed.
         const creamDensityFix = `<script>
           (function(){
             const phone=window.matchMedia("(max-width:640px)");
@@ -105,10 +174,10 @@
           if (done) script.onload = done;
           document.body.appendChild(script);
         }
-        loadScript("./supabase-integration.js?v=mobile-cream-density-1", function () {
-          loadScript("./order-tools.js?v=mobile-cream-density-1", function () {
-            loadScript("./storefront-usability.js?v=mobile-cream-density-1", function () {
-              loadScript("./tracking-nav-style.js?v=mobile-cream-density-1");
+        loadScript("./supabase-integration.js?v=mobile-layout-spacing-1", function () {
+          loadScript("./order-tools.js?v=mobile-layout-spacing-1", function () {
+            loadScript("./storefront-usability.js?v=mobile-layout-spacing-1", function () {
+              loadScript("./tracking-nav-style.js?v=mobile-layout-spacing-1");
             });
           });
         });
