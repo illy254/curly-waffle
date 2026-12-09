@@ -13,7 +13,7 @@
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
   <script>
     (async function () {
-      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/main/index.html.html";
+      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html";
       try {
         const response = await fetch(layoutUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
@@ -42,10 +42,10 @@
           if (done) script.onload = done;
           document.body.appendChild(script);
         }
-        loadScript("./supabase-integration.js?v=f473232-20261209", function () {
-          loadScript("./order-tools.js?v=f473232-20261209", function () {
+        loadScript("./supabase-integration.js?v=100571d-20261209", function () {
+          loadScript("./order-tools.js?v=100571d-20261209", function () {
             loadScript("./storefront-usability.js?v=f473232-20261209", function () {
-              loadScript("./tracking-nav-style.js?v=f473232-20261209");
+              loadScript("./tracking-nav-style.js?v=100571d-20261209");
             });
           });
         });
