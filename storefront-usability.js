@@ -15,18 +15,19 @@
       #cartBox .manual-quantity{width:64px;min-width:64px;height:36px;padding:4px 6px;border:1px solid var(--teal,#235a5a);border-radius:8px;background:var(--card,#fff6ef);color:var(--ink,#235a5a);font:700 14px Nunito,system-ui,sans-serif;text-align:center;-moz-appearance:textfield}
       #cartBox .manual-quantity::-webkit-inner-spin-button,#cartBox .manual-quantity::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
       #cartBox .qty button{width:36px;height:36px;flex:none}
-      /* Keep the category sidebar readable, with its width adapting to the viewport. */
-      #side.side{width:clamp(230px,26vw,310px);min-width:230px;max-width:310px;padding:16px 14px;overflow:visible}
+      /* Hide seasonal falling decorations and tap effects across all screen sizes. */
+      #snow,.sf,.fx{display:none!important;animation:none!important}
+      /* Keep the category sidebar readable, full-width, and enclosed by one complete card. */
+      #side.side{box-sizing:border-box;width:clamp(230px,26vw,310px);min-width:230px;max-width:310px;padding:16px 14px;overflow:visible;background:var(--bg,#fff6ef);border:2px solid var(--ink,#235a5a);border-radius:28px;box-shadow:0 18px 35px #4b2a3a22}
       #side.side .sh{display:block;margin:0 0 8px;font-size:16px}
       #side.side a{display:flex;align-items:flex-start;gap:7px;width:100%;padding:8px 9px;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4;font-size:14px}
       #side.side a .badge{flex:none;white-space:nowrap}
       #menuwrap.cl{grid-template-columns:minmax(230px,310px) minmax(0,1fr)}
-      /* Suppress the dessert/confetti tap animation and heading wobble. */
-      .fx{display:none!important;animation:none!important}
+      /* Suppress heading wobble. */
       .wob,h1.wob,h2.wob,h3.wob,.logo.wob{animation:none!important;transform:none!important}
       @media(max-width:760px){
         #menuwrap.cl{grid-template-columns:minmax(0,1fr)}
-        #side.side{width:100%;min-width:0;max-width:none;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+        #side.side{width:100%;min-width:0;max-width:none;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
         #side.side .sh{grid-column:1/-1}
         #side.side a{font-size:13px;padding:8px 7px}
       }
