@@ -61,7 +61,7 @@
   function addNavLink() {
     const nav = $("nav");
     if (nav && !$('[data-order-tracking-link]', nav)) {
-      const link = document.createElement("a"); link.href = "./tracking.html"; link.textContent = "Lacak Pesanan"; link.setAttribute("data-order-tracking-link", ""); nav.appendChild(link);
+      const link = document.createElement("a"); link.href = "#track"; link.dataset.g = "track"; link.textContent = "Lacak Pesanan"; link.setAttribute("data-order-tracking-link", ""); nav.appendChild(link);
     }
   }
   function showToast(message) { const toast = $("#toast"); if (!toast) return; toast.textContent = message; toast.classList.add("on"); clearTimeout(toast._orderToolsTimer); toast._orderToolsTimer = setTimeout(() => toast.classList.remove("on"), 3000); }
