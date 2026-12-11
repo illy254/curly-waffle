@@ -413,3 +413,10 @@
     if ($("lgE") && location.hash === "#orders") $("lgE").textContent = "Supabase gagal dimuat. Periksa koneksi lalu muat ulang.";
   });
 })();
+async function trackOrderById(id) {
+  const { data, error } = await (await client()).rpc("track_order", { p_order_id: id });
+  if (error) throw error;
+  return data ? normalize(data) : null;
+}
+
+window.trackOrderById = trackOrderById;
