@@ -40,6 +40,24 @@
 
   window.getSupabaseClient = client;
   window.isSupabaseAdmin = () => admin;
+  window.getSupabaseOrderForJpg = (id) => {
+    if (!admin) return null;
+    const order = orders.find((item) => item.id === id);
+    if (!order) return null;
+    return {
+      id: order.id,
+      t: new Date(order.created_at).getTime(),
+      nm: order.customer_name,
+      hp: order.phone,
+      md: order.pickup_method,
+      py: order.payment_method,
+      ad: order.location || order.address,
+      nt: order.notes,
+      items: order.items.map((item) => ({ n: item.name, q: item.quantity, p: item.price, ok: item.ready })),
+      sum: order.total,
+      st: order.status === "Baru" ? "Menunggu" : order.status
+    };
+  };
 
   function toast(message) {
     const node = $("toast");

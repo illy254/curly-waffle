@@ -731,7 +731,7 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
   go.disabled=false;go.textContent="Lacak";
  }
  f.addEventListener("submit",function(e){e.preventDefault();look(q.value);try{history.replaceState(null,"","#track")}catch(x){}});
- var initialId=new URLSearchParams(location.search).get("id");if(initialId)q.value=initialId;
+ var initialId=new URLSearchParams(location.search).get("id");if(initialId){q.value=initialId;look(initialId);}
  window.addEventListener("hashchange",function(){if(location.hash.slice(1)=="track"){res.innerHTML="";err.hidden=true}});
 })();
 </script>
@@ -1008,7 +1008,15 @@ html body .steps .st:not(:last-child)::after{content:"";position:absolute;pointe
   el.querySelectorAll("input[type=checkbox]").forEach(function(c,i){c.checked=live[i].checked});
   if(order){
    var full=ck(order);
-   if(src.matches(".gc"))el.querySelector(".ckw").innerHTML=full;
+   if(src.matches(".gc")){
+    var checkHost=el.querySelector(".ckw");
+    if(!checkHost){
+     checkHost=document.createElement("div");checkHost.className="ckw";
+     var chips=el.querySelector(".chips");
+     if(chips)chips.insertAdjacentElement("afterend",checkHost);else el.appendChild(checkHost);
+    }
+    checkHost.innerHTML=full;
+   }
    if(src.matches(".lr")){var d=document.createElement("div");d.className="ckw";d.style.cssText="grid-column:1/-1;flex-basis:100%;width:100%";d.innerHTML=full;el.appendChild(d);el.style.flexWrap="wrap"}
   }
   el.querySelectorAll("select").forEach(function(s){var p=document.createElement("span");p.className="st "+(s.className.match(/s\d/)||[""])[0];p.textContent=order?order.st:s.value;s.replaceWith(p)});
@@ -1053,7 +1061,17 @@ html body .steps .st:not(:last-child)::after{content:"";position:absolute;pointe
   }else{
    if(!adm&&!(window.isSupabaseAdmin&&window.isSupabaseAdmin()))return;
    if(b.closest("#pvBox")){src=pvBox;id=pvBox.querySelector("h3").textContent.trim();host=pvBox.parentNode}
-   else{src=b.closest("[data-pv]");id=src.getAttribute("data-pv");order=ld().find(function(o){return o.id==id});if(!order)return;host=$("dash")}
+   else{
+    src=b.closest("[data-pv]")||b.closest(".gc,.lr,tr");
+    if(!src)return;
+    var idNode=src.querySelector(".oid");
+    if(!idNode)return;
+    id=idNode.textContent.trim();
+    order=window.getSupabaseOrderForJpg?window.getSupabaseOrderForJpg(id):null;
+    if(!order)order=ld().find(function(o){return o.id==id});
+    if(!order){toast("Data pesanan JPG tidak tersedia.");return}
+    host=$("dash");
+   }
   }
   b.disabled=true;
   var wrap=document.createElement("div");
