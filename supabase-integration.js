@@ -189,7 +189,9 @@
     return data ? normalize(data) : null;
   }
 
-  window.trackOrderById = trackOrderById;function statusClass(status) { return status === "Baru" ? "s1" : status === "Diproses" ? "s2" : "s3"; }
+  window.trackOrderById = trackOrderById;
+
+  function statusClass(status) { return status === "Baru" ? "s1" : status === "Diproses" ? "s2" : "s3"; }
   function dateLabel(value, detailed) {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "Waktu tidak tersedia" : date.toLocaleString("id-ID", detailed ? {} : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -419,8 +421,3 @@
     if ($("lgE") && location.hash === "#orders") $("lgE").textContent = "Supabase gagal dimuat. Periksa koneksi lalu muat ulang.";
   });
 })();
-async function trackOrderById(id) {
-  const { data, error } = await (await client()).rpc("track_order", { p_order_id: id });
-  if (error) throw error;
-  return data ? normalize(data) : null;
-}
