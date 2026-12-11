@@ -362,7 +362,7 @@ $("rk").onclick=()=>{const A=ld().filter(o=>o.st!="Selesai"),m={};A.forEach(o=>o
  $("pvBox").innerHTML=`<button class="x" aria-label="Tutup">×</button><h3 style="font-size:30px">Rekap pesanan</h3><p class="pvm">${A.length} pesanan aktif · ${rp(A.reduce((a,o)=>a+o.sum,0))}</p><h4>Menu yang perlu disiapkan</h4><div>${L.length?L.map(([n,q])=>`<div class="ci"><span>${esc(n)}</span><b>${q}×</b></div>`).join(""):"<p>Semua menu sudah siap.</p>"}</div>`;
  $("pvBox").querySelector(".x").onclick=()=>close($("pv"));open($("pv"))};
 document.addEventListener("change",e=>{if(!adm)return;const s=e.target.closest("[data-sel]");if(s)mut(s.dataset.sel,o=>{o.st=s.value},o=>({action:"status",key:akey,id:o.id,status:o.st}));const k=e.target.closest("[data-ck]");if(k)mut(k.dataset.ck,o=>{o.items[+k.dataset.i].ok=k.checked},o=>({action:"items",key:akey,id:o.id,items:o.items}))});
-document.addEventListener("click",e=>{if(!adm)return;const b=e.target.closest("[data-o]");if(b&&b.dataset.o=="pv"){showPv(b.dataset.id);return}const p=e.target.closest("[data-pv]");if(p&&!e.target.closest("button,select,input,label"))showPv(p.dataset.pv)});
+document.addEventListener("click",e=>{if(!adm)return;const b=e.target.closest("[data-o]");if(b&&b.dataset.o=="pv"){showPv(b.dataset.id);return}const p=e.target.closest("[data-pv]");if(p&&!e.target.closest("button,select,input,label,.copyid"))showPv(p.dataset.pv)});
 const SHEETS_URL="";
 let akey="",R=null;
 async function sheets(o){const r=await fetch(SHEETS_URL,{method:"POST",body:JSON.stringify(o)});return r.json()}
