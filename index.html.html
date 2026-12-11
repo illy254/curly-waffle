@@ -723,7 +723,8 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
   go.disabled=true;go.textContent="Mencari...";
   try{
    var o=null;
-   if(typeof SHEETS_URL!=="undefined"&&SHEETS_URL){var r=await sheets({action:"track",id:id});if(r&&r.ok&&r.order)o=r.order}
+   if(typeof window.trackOrderById==="function")o=await window.trackOrderById(id);
+   else if(typeof SHEETS_URL!=="undefined"&&SHEETS_URL){var r=await sheets({action:"track",id:id});if(r&&r.ok&&r.order)o=r.order}
    else{o=ld().find(function(x){return x.id==id})}
    if(!o)fail("Pesanan "+id+" tidak ditemukan. Cek lagi Nomor ID-nya ya.");else draw(o);
   }catch(e){fail("Gagal mengambil data. Cek koneksi lalu coba lagi.")}
