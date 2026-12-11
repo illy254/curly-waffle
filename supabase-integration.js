@@ -38,6 +38,9 @@
     return clientPromise;
   }
 
+  window.getSupabaseClient = client;
+  window.isSupabaseAdmin = () => admin;
+
   function toast(message) {
     const node = $("toast");
     if (!node) return;
@@ -141,7 +144,7 @@
       if (typeof cart !== "undefined") { cart = {}; if (typeof upd === "function") upd(); }
       const box = $("coBox");
       if (box) {
-        box.innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Terima kasih, ' + esc(customer) + '.</p><p>Kode pesanan: <b>' + esc(id) + '</b></p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
+        box.innerHTML = '<button class="x" aria-label="Tutup">×</button><div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Terima kasih, ' + esc(customer) + '.</p><p>Kode pesanan: <b class="copyid" role="button" tabindex="0" title="Klik untuk menyalin" data-copy="' + esc(id) + '">' + esc(id) + '</b></p><p class="copyhint">Ketuk ID untuk menyalin.</p><button class="pill" id="supabaseDone">Kembali ke menu</button></div>';
         box.querySelector(".x").onclick = () => { const modal = $("co"); if (modal) modal.classList.remove("on"); };
         $("supabaseDone").onclick = () => { const modal = $("co"); if (modal) modal.classList.remove("on"); if (location.hash !== "#top") location.hash = "top"; };
       }

@@ -727,10 +727,11 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
    else if(typeof SHEETS_URL!=="undefined"&&SHEETS_URL){var r=await sheets({action:"track",id:id});if(r&&r.ok&&r.order)o=r.order}
    else{o=ld().find(function(x){return x.id==id})}
    if(!o)fail("Pesanan "+id+" tidak ditemukan. Cek lagi Nomor ID-nya ya.");else draw(o);
-  }catch(e){fail("Gagal mengambil data. Cek koneksi lalu coba lagi.")}
+  }catch(e){console.error("Order tracking failed:",e);fail("Gagal mengambil data. Cek koneksi lalu coba lagi.")}
   go.disabled=false;go.textContent="Lacak";
  }
  f.addEventListener("submit",function(e){e.preventDefault();look(q.value);try{history.replaceState(null,"","#track")}catch(x){}});
+ var initialId=new URLSearchParams(location.search).get("id");if(initialId)q.value=initialId;
  window.addEventListener("hashchange",function(){if(location.hash.slice(1)=="track"){res.innerHTML="";err.hidden=true}});
 })();
 </script>
@@ -1050,7 +1051,7 @@ html body .steps .st:not(:last-child)::after{content:"";position:absolute;pointe
   if(b.closest("#tkRes")){
    src=b.closest(".tk-card");id=src.querySelector("h3").textContent.trim();host=$("track");
   }else{
-   if(!adm)return;
+   if(!adm&&!(window.isSupabaseAdmin&&window.isSupabaseAdmin()))return;
    if(b.closest("#pvBox")){src=pvBox;id=pvBox.querySelector("h3").textContent.trim();host=pvBox.parentNode}
    else{src=b.closest("[data-pv]");id=src.getAttribute("data-pv");order=ld().find(function(o){return o.id==id});if(!order)return;host=$("dash")}
   }

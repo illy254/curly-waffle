@@ -8,6 +8,7 @@
   let dbPromise;
 
   function db() {
+    if (typeof window.getSupabaseClient === "function") return window.getSupabaseClient();
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
       let attempts = 0;
       const wait = () => {
@@ -156,7 +157,7 @@
       if (card.querySelector(".order-export-actions")) return;
       const idNode = card.querySelector(".oid"); const id = idNode && idNode.textContent.trim(); if (!id) return;
       const actions = document.createElement(card.matches("tr") ? "span" : "div"); actions.className = "order-export-actions";
-      actions.innerHTML = '<button type="button" data-order-export="pdf" data-id="' + esc(id) + '">Cetak PDF</button><button type="button" data-order-export="jpg" data-id="' + esc(id) + '">Unduh JPG</button>';
+      actions.innerHTML = '<button type="button" data-order-export="pdf" data-id="' + esc(id) + '">Cetak PDF</button>';
       if (card.matches("tr")) { let cell = card.querySelector("td:last-child"); if (!cell) { cell = document.createElement("td"); card.appendChild(cell); } cell.appendChild(actions); }
       else card.appendChild(actions);
     });
