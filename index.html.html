@@ -731,7 +731,16 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
   go.disabled=false;go.textContent="Lacak";
  }
  f.addEventListener("submit",function(e){e.preventDefault();look(q.value);try{history.replaceState(null,"","#track")}catch(x){}});
- var initialId=new URLSearchParams(location.search).get("id");if(initialId){q.value=initialId;look(initialId);}
+ var initialId=new URLSearchParams(location.search).get("id");
+ if(initialId){
+  q.value=initialId;
+  var attempts=0;
+  (function waitForTrackingClient(){
+   if(typeof window.trackOrderById==="function"){look(initialId);return}
+   if(++attempts>=100){fail("Supabase belum siap. Muat ulang halaman lalu coba lagi.");return}
+   setTimeout(waitForTrackingClient,100);
+  })();
+ }
  window.addEventListener("hashchange",function(){if(location.hash.slice(1)=="track"){res.innerHTML="";err.hidden=true}});
 })();
 </script>
