@@ -13,7 +13,7 @@
   <main style="font-family:system-ui;padding:2rem;color:#4b4560">Memuat Remind Me!…</main>
   <script>
     (async function () {
-      const layoutUrl = "https://raw.githubusercontent.com/illy254/curly-waffle/c27268b3fecbeccd2c5815d8d7ec8558865f238f/index.html.html?sidebar-desktop-layout=2";
+      const layoutUrl = "./index.html.html?storefront-update=1";
       try {
         const response = await fetch(layoutUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Sumber tampilan gagal dimuat (HTTP " + response.status + ")");
