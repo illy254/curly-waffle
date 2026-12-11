@@ -708,9 +708,13 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
  function fail(t){res.innerHTML="";err.textContent=t;err.hidden=false}
  function mask(n){n=String(n||"");return n.length<=2?n.charAt(0)+"*":n.slice(0,2)+"*".repeat(Math.min(n.length-2,6))}
  function draw(o){
-  var items=o.items||[],done=items.filter(function(i){return i.ok}).length,pc=items.length?Math.round(done/items.length*100):0,si=Math.max(0,ST.indexOf(o.st)),sum=o.sum;
+  var items=(Array.isArray(o.items)?o.items:[]).map(function(i){return{
+   ok:Boolean(i.ok??i.ready),q:Number(i.q??i.quantity??1),n:String(i.n??i.name??"Menu"),p:Number(i.p??i.price??0)
+  }}),done=items.filter(function(i){return i.ok}).length,pc=items.length?Math.round(done/items.length*100):0;
+  var rawStatus=o.st??o.status??"Menunggu",status=rawStatus==="Baru"?"Menunggu":rawStatus,si=Math.max(0,ST.indexOf(status));
+  var sum=o.sum??o.total??0,created=o.t??o.created_at,method=o.md??o.pickup_method??"",customer=o.nm??o.customer_name??"";
   res.innerHTML='<article class="tk-card"><div class="tk-top"><h3>'+esc(o.id)+'</h3><span class="tk-st s'+(si+1)+'">'+esc(ST[si])+'</span></div>'
-  +'<p class="tk-m">'+(o.t?new Date(o.t).toLocaleString("id-ID"):"")+' · '+esc(o.md||"")+' · a.n. '+esc(mask(o.nm))+'</p>'
+  +'<p class="tk-m">'+(created?new Date(created).toLocaleString("id-ID"):"")+' · '+esc(method)+' · a.n. '+esc(mask(customer))+'</p>'
   +'<div class="tk-steps" aria-label="Tahap pesanan">'+ST.map(function(s,i){return '<span class="'+(i<=si?"on":"")+'">'+s+'</span>'}).join("")+'</div>'
   +'<div class="tk-prog"><span>Checklist menu</span><span>'+done+'/'+items.length+' siap</span></div><div class="tk-bar"><i style="width:'+pc+'%"></i></div>'
   +items.map(function(x){return '<label class="tk-ck'+(x.ok?" ok":"")+'"><input type="checkbox" disabled'+(x.ok?" checked":"")+'><span>'+x.q+'× '+esc(x.n)+'</span>'+(x.p?'<b>'+rp(x.p*x.q)+'</b>':'')+'</label>'}).join("")
