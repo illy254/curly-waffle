@@ -12,11 +12,133 @@
   let orders = [];
   let channel = null;
   let pollTimer = null;
-  let loadingOrders = false;
+  let orderLoadPromise = null;
+  let ordersFetched = false;
   let adminStart = null;
   let admin = false;
   const filters = { status: "", method: "", day: "", sort: "new", view: "grid" };
   const states = ["Baru", "Diproses", "Selesai"];
+  const PROOF_BUCKET = "order-proofs";
+  const LEGACY_SYNC_KEY = "rm-storefront-cloud-v1";
+  let storefrontWrite = Promise.resolve();
+  let storefrontSyncError = null;
+
+  function readLocalJson(key) {
+    try {
+      const value = localStorage.getItem(key);
+      return value ? JSON.parse(value) : null;
+    } catch (error) {
+      console.warn("Could not read legacy storefront data:", key, error);
+      return null;
+    }
+  }
+
+  const legacyStorefront = {
+    menu: readLocalJson("rm-menu"),
+    vouchers: readLocalJson("rm-vouchers")
+  };
+
+  function normalizeMenu(value) {
+    const menu = value && typeof value === "object" ? value : {};
+    const objectOrEmpty = (item) => item && typeof item === "object" && !Array.isArray(item) ? item : {};
+    return {
+      add: Array.isArray(menu.add) ? menu.add : [],
+      hide: objectOrEmpty(menu.hide),
+      min: objectOrEmpty(menu.min),
+      disc: objectOrEmpty(menu.disc)
+    };
+  }
+
+  function normalizeStorefrontConfig(value) {
+    const config = value && typeof value === "object" ? value : {};
+    return {
+      menu: normalizeMenu(config.menu),
+      vouchers: Array.isArray(config.vouchers) ? config.vouchers : []
+    };
+  }
+
+  function mergeLegacyMenu(remote, legacy) {
+    const current = normalizeMenu(remote), previous = normalizeMenu(legacy);
+    const additions = new Map();
+    [...current.add, ...previous.add].forEach((item) => {
+      if (item && item.id != null) additions.set(String(item.id), item);
+    });
+    return {
+      add: Array.from(additions.values()),
+      hide: { ...current.hide, ...previous.hide },
+      min: { ...current.min, ...previous.min },
+      disc: { ...current.disc, ...previous.disc }
+    };
+  }
+
+  function mergeLegacyVouchers(remote, legacy) {
+    const vouchers = new Map();
+    [...(Array.isArray(remote) ? remote : []), ...(Array.isArray(legacy) ? legacy : [])].forEach((item) => {
+      if (item && item.code) vouchers.set(String(item.code).replace(/\s+/g, "").toUpperCase(), item);
+    });
+    return Array.from(vouchers.values());
+  }
+
+  function applyStorefrontConfig(value) {
+    const config = normalizeStorefrontConfig(value);
+    if (typeof window.applyRemoteMenuState === "function") window.applyRemoteMenuState(config.menu);
+    if (typeof window.applyRemoteVouchers === "function") window.applyRemoteVouchers(config.vouchers);
+  }
+
+  async function loadStorefrontConfig() {
+    const { data, error } = await (await client()).rpc("get_storefront_config");
+    if (error) throw error;
+    if (!data) return null;
+    const config = normalizeStorefrontConfig(data);
+    if (!admin) applyStorefrontConfig(config);
+    return config;
+  }
+
+  async function persistStorefrontSection(section, value) {
+    if (!admin) throw new Error("Admin sign-in is required to save storefront settings.");
+    if (section !== "menu" && section !== "vouchers") throw new Error("Unsupported storefront settings section.");
+    const snapshot = JSON.parse(JSON.stringify(value));
+    const operation = storefrontWrite.then(async () => {
+      const supabase = await client();
+      const { data, error: readError } = await supabase.from("storefront_config").select("config").eq("id", "main").maybeSingle();
+      if (readError) throw readError;
+      const config = normalizeStorefrontConfig(data && data.config);
+      config[section] = section === "menu" ? normalizeMenu(snapshot) : snapshot;
+      const { error } = await supabase.from("storefront_config").upsert(
+        { id: "main", config, updated_at: new Date().toISOString() },
+        { onConflict: "id" }
+      );
+      if (error) throw error;
+    });
+    storefrontWrite = operation.catch(() => {});
+    return operation;
+  }
+
+  async function migrateLegacyStorefrontConfig() {
+    const supabase = await client();
+    const { data, error } = await supabase.from("storefront_config").select("config").eq("id", "main").maybeSingle();
+    if (error) throw error;
+    let migrated = false;
+    try { migrated = localStorage.getItem(LEGACY_SYNC_KEY) === "1"; }
+    catch (storageError) { console.warn("Could not check legacy storefront migration state:", storageError); }
+    let config = normalizeStorefrontConfig(data && data.config);
+    if (!data || !migrated) {
+      if (!migrated) {
+        config.menu = mergeLegacyMenu(config.menu, legacyStorefront.menu);
+        config.vouchers = mergeLegacyVouchers(config.vouchers, legacyStorefront.vouchers);
+      }
+      const { error: writeError } = await supabase.from("storefront_config").upsert(
+        { id: "main", config, updated_at: new Date().toISOString() },
+        { onConflict: "id" }
+      );
+      if (writeError) throw writeError;
+      try { localStorage.setItem(LEGACY_SYNC_KEY, "1"); }
+      catch (storageError) { console.warn("Could not mark legacy storefront data as migrated:", storageError); }
+    }
+    applyStorefrontConfig(config);
+  }
+
+  window.persistStorefrontSection = persistStorefrontSection;
 
   function client() {
     if (!clientPromise) clientPromise = new Promise((resolve, reject) => {
@@ -268,18 +390,116 @@
   }
 
   async function refreshOrders() {
-    if (loadingOrders || location.hash !== "#orders" || !admin) return;
-    loadingOrders = true;
-    try {
-      const { data, error } = await (await client()).from("orders").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      orders = (data || []).map(normalize);
-      renderOrders();
-    } catch (error) {
-      console.error("Supabase order fetch error:", error);
-      if ($("olist")) $("olist").innerHTML = '<p class="sub">Pesanan gagal dimuat dari Supabase. Periksa koneksi dan izin Admin.</p>';
-    } finally { loadingOrders = false; }
+    if (location.hash !== "#orders" || !admin) return;
+    if (orderLoadPromise) return orderLoadPromise;
+    orderLoadPromise = (async () => {
+      try {
+        const { data, error } = await (await client()).from("orders").select("*").order("created_at", { ascending: false });
+        if (error) throw error;
+        orders = (data || []).map(normalize);
+        ordersFetched = true;
+        renderOrders();
+      } catch (error) {
+        ordersFetched = false;
+        console.error("Supabase order fetch error:", error);
+        if ($("olist")) $("olist").innerHTML = '<p class="sub">Pesanan gagal dimuat dari Supabase. Periksa koneksi dan izin Admin.</p>';
+      } finally {
+        orderLoadPromise = null;
+      }
+    })();
+    return orderLoadPromise;
   }
+
+  window.listSupabaseOrdersForPhotos = async () => {
+    if (!admin) throw new Error("Admin sign-in is required to list orders.");
+    await refreshOrders();
+    if (!ordersFetched) throw new Error("Supabase orders are not available.");
+    return orders.map((order) => ({
+      id: order.id,
+      nm: order.customer_name,
+      st: order.status,
+      created_at: order.created_at
+    }));
+  };
+
+  window.listOrderProofs = async () => {
+    if (!admin) throw new Error("Admin sign-in is required to list order proofs.");
+    const supabase = await client();
+    const { data, error } = await supabase.from("order_proofs").select("order_id,object_path,updated_at");
+    if (error) throw error;
+    return (data || []).map((proof) => ({
+      id: String(proof.order_id),
+      path: proof.object_path,
+      url: supabase.storage.from(PROOF_BUCKET).getPublicUrl(proof.object_path).data.publicUrl,
+      updated_at: proof.updated_at
+    }));
+  };
+
+  window.uploadOrderProof = async (id, blob) => {
+    if (!admin) throw new Error("Admin sign-in is required to upload a proof.");
+    if (!(blob instanceof Blob) || blob.type !== "image/jpeg" || blob.size > 3145728) {
+      throw new Error("Proof must be a JPEG image no larger than 3 MB.");
+    }
+    await refreshOrders();
+    const order = orders.find((item) => item.id === String(id));
+    if (!order || order.status !== "Selesai") throw new Error("Foto bukti hanya dapat diunggah untuk pesanan Selesai.");
+    const supabase = await client();
+    const { data: previous, error: previousError } = await supabase.from("order_proofs").select("object_path").eq("order_id", order.id).maybeSingle();
+    if (previousError) throw previousError;
+    const filename = crypto.randomUUID() + ".jpg";
+    const path = order.id.replace(/[^A-Za-z0-9_-]/g, "_") + "/" + filename;
+    const { error: uploadError } = await supabase.storage.from(PROOF_BUCKET).upload(path, blob, {
+      contentType: "image/jpeg",
+      cacheControl: "3600",
+      upsert: false
+    });
+    if (uploadError) throw uploadError;
+    const { error: saveError } = await supabase.from("order_proofs").upsert(
+      { order_id: order.id, object_path: path, updated_at: new Date().toISOString() },
+      { onConflict: "order_id" }
+    );
+    if (saveError) {
+      const { error: cleanupError } = await supabase.storage.from(PROOF_BUCKET).remove([path]);
+      if (cleanupError) console.error("Could not remove an unlinked order proof:", cleanupError);
+      throw saveError;
+    }
+    let cleanupWarning = false;
+    if (previous && previous.object_path && previous.object_path !== path) {
+      const { error: cleanupError } = await supabase.storage.from(PROOF_BUCKET).remove([previous.object_path]);
+      if (cleanupError) {
+        console.error("Could not remove replaced order proof:", cleanupError);
+        cleanupWarning = true;
+      }
+    }
+    return {
+      url: supabase.storage.from(PROOF_BUCKET).getPublicUrl(path).data.publicUrl,
+      cleanupWarning
+    };
+  };
+
+  window.deleteOrderProof = async (id) => {
+    if (!admin) throw new Error("Admin sign-in is required to delete a proof.");
+    const supabase = await client();
+    const orderId = String(id);
+    const { data, error } = await supabase.from("order_proofs").select("object_path").eq("order_id", orderId).maybeSingle();
+    if (error) throw error;
+    if (!data) return;
+    const { error: rowError } = await supabase.from("order_proofs").delete().eq("order_id", orderId);
+    if (rowError) throw rowError;
+    const { error: storageError } = await supabase.storage.from(PROOF_BUCKET).remove([data.object_path]);
+    if (storageError) {
+      console.error("Could not remove unlinked order proof:", storageError);
+      return { cleanupWarning: true };
+    }
+    return { cleanupWarning: false };
+  };
+
+  window.getOrderProofUrl = async (id) => {
+    const supabase = await client();
+    const { data, error } = await supabase.rpc("get_order_proof_path", { p_order_id: String(id) });
+    if (error) throw error;
+    return data ? supabase.storage.from(PROOF_BUCKET).getPublicUrl(data).data.publicUrl : null;
+  };
   function ensurePolling(interval) { if (!pollTimer) pollTimer = setInterval(refreshOrders, interval); }
   function stopAdminUpdates() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -301,6 +521,14 @@
       const user = data.session && data.session.user;
       admin = Boolean(user && user.email === ADMIN_EMAIL);
       if (!admin) { setAdminVisible(false); if (user) await supabase.auth.signOut(); return; }
+      try {
+        await migrateLegacyStorefrontConfig();
+        storefrontSyncError = null;
+      } catch (error) {
+        storefrontSyncError = error;
+        console.error("Supabase storefront migration error:", error);
+        toast("Login berhasil, tetapi sinkron menu/diskon gagal. Jalankan SQL fitur Supabase.");
+      }
       setAdminVisible(true);
       await refreshOrders();
       if (!channel) {
@@ -332,7 +560,7 @@
       if ($("pw")) $("pw").value = "";
       setAdminVisible(true);
       await syncAdminRoute();
-      toast("Login Admin berhasil.");
+      if (!storefrontSyncError) toast("Login Admin berhasil.");
     } catch (error) {
       if ($("lgE")) $("lgE").textContent = "Login gagal. Periksa password Admin dan coba lagi.";
       console.error("Supabase admin login error:", error);
@@ -438,6 +666,7 @@
   catch (error) { console.warn("Could not clear the legacy local admin session:", error); }
   window.addEventListener("hashchange", () => setTimeout(syncAdminRoute, 0));
   client().then((supabase) => {
+    loadStorefrontConfig().catch((error) => console.error("Supabase storefront config load error:", error));
     supabase.auth.onAuthStateChange((_event, session) => {
       admin = Boolean(session && session.user && session.user.email === ADMIN_EMAIL);
       if (location.hash === "#orders") setTimeout(syncAdminRoute, 0);

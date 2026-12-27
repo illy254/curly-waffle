@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<script defer src="./supabase-integration.js?v=storefront-supabase-1"></script>
+<script defer src="./supabase-integration.js?v=storefront-supabase-2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>(function(){var m="auto";try{m=localStorage.getItem("rm-mode")||"auto"}catch(e){}var d=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.dataset.md=m;var k="straw";try{k=localStorage.getItem("rm-pal")||k}catch(e){}document.documentElement.dataset.pal=k})()</script>
 <script>(function(d){d.classList.add("rm-wait");try{var k=localStorage.getItem("rm-pal");if(k)d.dataset.pal=k}catch(e){}function go(){d.classList.remove("rm-wait")}addEventListener("DOMContentLoaded",function(){setTimeout(go,30)});setTimeout(go,6000)})(document.documentElement)</script><style>html.rm-wait body{visibility:hidden!important}html.rm-wait body *{visibility:hidden!important}</style><title>index</title>
@@ -1234,7 +1234,17 @@ function applyDisc(){items.forEach(i=>{if(i.pack)return;if(i.base==null)i.base=i
 db.min=db.min||{};
 const qty=v=>{const n=Math.floor(+v);return n>1?Math.min(n,9999):0};
 window.RM_HIDE=db.hide;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){return false}};
+const save=()=>{
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){console.warn("Could not cache local menu settings:",e)}
+  if(typeof window.persistStorefrontSection!=="function"){toast("Menu belum tersinkron ke Supabase. Muat ulang halaman dan coba lagi.");return false}
+  try{
+    window.persistStorefrontSection("menu",JSON.parse(JSON.stringify(db))).catch(e=>{
+      console.error("Storefront menu sync error:",e);
+      toast("Perubahan menu gagal disinkronkan ke Supabase.");
+    });
+    return true;
+  }catch(e){console.error("Storefront menu sync error:",e);toast("Perubahan menu gagal disinkronkan ke Supabase.");return false}
+};
 
 /* ikon: elemen yang sudah dipakai di situs */
 const IC={};
@@ -1255,6 +1265,22 @@ function attach(d){
   items.push(it);
 }
 db.add.forEach(attach);
+window.applyRemoteMenuState=function(state){
+  if(!state||typeof state!=="object")return;
+  for(let i=items.length-1;i>=0;i--)if(items[i].custom)items.splice(i,1);
+  subs.forEach(s=>{s.items=s.items.filter(i=>!i.custom)});
+  for(let i=PACKS.length-1;i>=0;i--)if(String(PACKS[i].key||"").startsWith("u"))PACKS.splice(i,1);
+  db={
+    add:Array.isArray(state.add)?state.add:[],
+    hide:state.hide&&typeof state.hide==="object"?state.hide:{},
+    min:state.min&&typeof state.min==="object"?state.min:{},
+    disc:state.disc&&typeof state.disc==="object"?state.disc:{}
+  };
+  window.RM_HIDE=db.hide;
+  db.add.forEach(attach);
+  refresh();
+  list();
+};
 
 const baseRow=row;
 row=function(it){
@@ -2442,10 +2468,10 @@ const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catc
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const co=document.getElementById("co"),box=document.getElementById("coBox"),dash=document.getElementById("dash"),res=document.getElementById("tkRes");
 /* kode diskon (keyword) */
-let used=null;const base=window.total;
+let used=null,remoteVouchers=null;const base=window.total;
 const norm=c=>String(c||"").replace(/\s+/g,"").toUpperCase();
 const fileCodes=()=>(window.KODE_DISKON||[]).map(k=>({code:norm(k.kode),type:k.nominal>0?"Rp":"%",val:+(k.nominal>0?k.nominal:k.persen)||0,max:+k.maks||0,file:true})).filter(v=>v.code&&v.val>0&&(v.type=="Rp"||v.val<=100));
-const codes=()=>{const m=new Map();[...fileCodes(),...g("rm-vouchers",[])].forEach(v=>m.set(norm(v.code),v));return[...m.values()]};
+const codes=()=>{const m=new Map();[...fileCodes(),...(remoteVouchers===null?g("rm-vouchers",[]):remoteVouchers)].forEach(v=>m.set(norm(v.code),v));return[...m.values()]};
 const cut=()=>{if(!used||!co.classList.contains("on"))return 0;const t=base();let d=used.type=="%"?Math.round(t*used.val/100):used.val;if(used.max>0)d=Math.min(d,used.max);return Math.max(0,Math.min(t,d))};
 if(base)window.total=()=>base()-cut();
 window.rmDisc=()=>used&&cut()?{vc:used.code,disc:cut()}:{};
@@ -2471,16 +2497,40 @@ document.addEventListener("click",e=>{if(e.target.id!=="pay")return;const n=box.
   if(used&&cut())n.value=(n.value+" [Diskon "+used.code+" -"+rp(cut())+"]").trim()},true);
 function dlBtn(id,data){
   const b=el("button",{type:"button",className:"pill",textContent:"Download foto"});
-  b.onclick=async()=>{const name="bukti-"+id.replace(/[^A-Za-z0-9-]/g,"")+".jpg",bin=atob(data.split(",")[1]),blob=new Blob([Uint8Array.from(bin,c=>c.charCodeAt(0))],{type:"image/jpeg"});
-    try{const dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
+  b.onclick=async()=>{const name="bukti-"+id.replace(/[^A-Za-z0-9-]/g,"")+".jpg";
+    try{const response=await fetch(data);if(!response.ok)throw new Error("Foto tidak dapat diunduh.");const blob=await response.blob();
+      const dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
       if(dl){await dl.save({filename:name,data:blob});toast("Foto disimpan")}
-      else el("a",{href:data,download:name}).click()}
+      else{const url=URL.createObjectURL(blob),a=el("a",{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}
     catch(e){if(!e||e.code!=="declined")toast("Gagal mengunduh, tekan lama foto untuk menyimpan")}};
   return b;
 }
 /* admin: kode diskon, menyatu di kotak "Buat diskon" */
 const vou=el("div",{id:"kdBox"});
 const host=document.getElementById("dT");if(host)host.closest("details").append(vou);
+let vouchersSaving=false;
+function cacheVouchers(value){try{localStorage.setItem("rm-vouchers",JSON.stringify(value))}catch(error){console.warn("Could not cache discount codes:",error)}}
+window.applyRemoteVouchers=function(value){
+  remoteVouchers=Array.isArray(value)?value:[];
+  cacheVouchers(remoteVouchers);
+  if(vou.isConnected)vouchers();
+};
+function saveVouchers(next,message){
+  if(vouchersSaving)return toast("Kode diskon sedang disimpan.");
+  if(typeof window.persistStorefrontSection!=="function")return toast("Supabase belum tersambung; kode diskon tidak disimpan.");
+  vouchersSaving=true;
+  window.persistStorefrontSection("vouchers",next).then(()=>{
+    remoteVouchers=next;
+    cacheVouchers(remoteVouchers);
+    toast(message);
+  }).catch(error=>{
+    console.error("Storefront voucher sync error:",error);
+    toast("Kode diskon gagal disimpan ke Supabase.");
+  }).finally(()=>{
+    vouchersSaving=false;
+    if(vou.isConnected)vouchers();
+  });
+}
 function vouchers(){
   const f=(t,n)=>el("label",{textContent:t},n);
   const code=el("input",{placeholder:"mis. LAKE10%",maxLength:24,autocomplete:"off",autocapitalize:"characters"}),
@@ -2490,9 +2540,10 @@ function vouchers(){
   type.onchange=()=>{mxL.hidden=type.value!="%"};
   const add=el("button",{type:"button",className:"mb",textContent:"Simpan kode"});
   add.onclick=()=>{const c=norm(code.value),n=+val.value;if(!c||!(n>0)||(type.value=="%"&&n>100))return toast("Isi kode dan nilai diskon yang benar.");
-    if(put("rm-vouchers",[...g("rm-vouchers",[]).filter(v=>norm(v.code)!==c),{code:c,type:type.value,val:n,max:type.value=="%"?Math.max(0,+mx.value||0):0}])){toast("Kode "+c+" disimpan");vouchers()}};
+    const current=remoteVouchers===null?g("rm-vouchers",[]):remoteVouchers;
+    saveVouchers([...current.filter(v=>norm(v.code)!==c),{code:c,type:type.value,val:n,max:type.value=="%"?Math.max(0,+mx.value||0):0}],"Kode "+c+" disimpan")};
   const rows=codes().map(v=>{const r=el("div",{className:"kd"},el("div",{},el("b",{textContent:v.code}),el("small",{textContent:label(v)+(v.file?" · dari file HTML":"")})));
-    if(!v.file){const d=el("button",{type:"button",className:"mb",textContent:"Hapus"});d.onclick=()=>{put("rm-vouchers",g("rm-vouchers",[]).filter(x=>x.code!==v.code));vouchers()};r.append(d)}return r});
+    if(!v.file){const d=el("button",{type:"button",className:"mb",textContent:"Hapus"});d.onclick=()=>{const current=remoteVouchers===null?g("rm-vouchers",[]):remoteVouchers;saveVouchers(current.filter(x=>norm(x.code)!==norm(v.code)),"Kode dihapus")};r.append(d)}return r});
   const cp=el("button",{type:"button",className:"mb",textContent:"Salin daftar untuk file HTML"}),out=el("textarea",{id:"kdOut",readOnly:true,rows:4,hidden:true});
   cp.onclick=()=>{const t="window.KODE_DISKON="+JSON.stringify(codes().map(v=>v.type=="%"?{kode:v.code,persen:v.val,maks:v.max}:{kode:v.code,nominal:v.val}))+";";
     out.value=t;out.hidden=false;out.select();navigator.clipboard?.writeText(t).then(()=>toast("Daftar disalin"),()=>{})};
@@ -2502,13 +2553,14 @@ function vouchers(){
 /* admin: tab Bukti Foto */
 const view={q:"",f:"all",s:"new",p:0,arm:""},PER=8;
 const panel=el("div",{id:"fPanel"}),flow=el("ol",{className:"flow"}),list=el("div"),pager=el("div",{className:"pg"});
+let photoOrders=[],photoProofs=new Map(),legacyPhotos={},photosLoaded=false,photosLoading=false;
 const opt=a=>a.map(([value,textContent])=>el("option",{value,textContent}));
 const q=el("input",{type:"search",placeholder:"Cari ID Pesanan / nama"}),
   fs=el("select",{},...opt([["all","Semua"],["need","Perlu foto"],["has","Sudah ada foto"],["wait","Belum selesai"]])),
   ss=el("select",{},...opt([["new","Terbaru"],["old","Terlama"],["name","Nama A–Z"]]));
 q.setAttribute("aria-label","Cari pesanan");fs.setAttribute("aria-label","Filter");ss.setAttribute("aria-label","Urutkan");
-q.oninput=()=>{view.q=q.value.trim().toLowerCase();view.p=0;photos()};
-fs.onchange=()=>{view.f=fs.value;view.p=0;photos()};ss.onchange=()=>{view.s=ss.value;view.p=0;photos()};
+q.oninput=()=>{view.q=q.value.trim().toLowerCase();view.p=0;renderPhotos()};
+fs.onchange=()=>{view.f=fs.value;view.p=0;renderPhotos()};ss.onchange=()=>{view.s=ss.value;view.p=0;renderPhotos()};
 panel.append(flow,el("div",{className:"tool"},q,fs,ss),list,pager);
 const lb=el("div",{id:"fView",hidden:true});lb.setAttribute("role","dialog");lb.setAttribute("aria-modal","true");document.body.append(lb);
 lb.onclick=e=>{if(e.target===lb)lb.hidden=true};
@@ -2516,42 +2568,84 @@ addEventListener("keydown",e=>{if(e.key==="Escape")lb.hidden=true});
 function show(id,data){const x=el("button",{type:"button",className:"pill",textContent:"Tutup"});x.onclick=()=>lb.hidden=true;
   lb.replaceChildren(el("div",{},el("b",{textContent:id}),el("img",{src:data,alt:"Foto bukti "+id}),el("div",{className:"r"},dlBtn(id,data),x)));lb.hidden=false;x.focus()}
 const btn=(t,fn,c="pill")=>{const b=el("button",{type:"button",className:c,textContent:t});b.onclick=fn;return b};
-async function save(file,id){try{const b=await createImageBitmap(file),k=Math.min(1,900/Math.max(b.width,b.height)),c=el("canvas",{width:b.width*k,height:b.height*k});
-  c.getContext("2d").drawImage(b,0,0,c.width,c.height);const all=g("rm-photos",{});all[id]=c.toDataURL("image/jpeg",.75);
-  if(put("rm-photos",all)){toast("Foto tersimpan: "+id);photos()}}catch(e){toast("File ini tidak bisa dibaca sebagai foto.")}}
+function removeLegacyPhoto(id){delete legacyPhotos[id];put("rm-photos",legacyPhotos)}
+async function save(file,id){try{
+  const bitmap=await createImageBitmap(file),scale=Math.min(1,900/Math.max(bitmap.width,bitmap.height)),canvas=el("canvas",{width:Math.round(bitmap.width*scale),height:Math.round(bitmap.height*scale)});
+  canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Foto gagal dikompresi.")),"image/jpeg",.75));
+  const result=await window.uploadOrderProof(id,blob);
+  removeLegacyPhoto(id);toast(result.cleanupWarning?"Foto tersimpan, tetapi file lama belum terhapus.":"Foto tersimpan di Supabase: "+id);await photos(true);
+}catch(e){console.error("Order proof upload error:",e);toast(e&&e.message&&e.message.includes("hanya dapat diunggah")?e.message:"Foto gagal disimpan. Periksa koneksi dan konfigurasi Supabase.")}}
 function picker(id,label){const i=el("input",{type:"file",accept:"image/*",hidden:true});i.onchange=()=>{if(i.files[0])save(i.files[0],id)};
   return el("span",{},btn(label,()=>i.click()),i)}
-function photos(){
-  const P=g("rm-photos",{}),A=ld().slice().reverse();
-  const is={all:()=>true,need:o=>o.st=="Selesai"&&!P[o.id],has:o=>!!P[o.id],wait:o=>o.st!="Selesai"&&!P[o.id]};
+function proofFor(order){return photoProofs.get(order.id)?.url||(order.st==="Selesai"?legacyPhotos[order.id]:null)}
+function renderPhotos(){
+  const A=photoOrders.slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const is={all:()=>true,need:o=>o.st=="Selesai"&&!proofFor(o),has:o=>!!proofFor(o),wait:o=>o.st!="Selesai"&&!proofFor(o)};
   flow.replaceChildren(...[["Pesanan Selesai",A.filter(o=>o.st=="Selesai").length],["Admin upload foto",A.filter(is.has).length],["Customer lihat di Lacak Pesanan",""]].map(([t,n])=>el("li",{textContent:n===""?t:t+" ("+n+")"})));
   let R=A.filter(o=>is[view.f](o)&&(o.id+" "+o.nm).toLowerCase().includes(view.q));
   if(view.s=="old")R.reverse();if(view.s=="name")R.sort((a,b)=>String(a.nm).localeCompare(String(b.nm)));
   const n=Math.max(1,Math.ceil(R.length/PER));view.p=Math.min(view.p,n-1);
   list.replaceChildren(...R.slice(view.p*PER,(view.p+1)*PER).map(o=>{
-    const has=P[o.id],act=el("div",{className:"act2"});let th=el("span",{className:"th0",textContent:"—"});
-    if(has){th=btn("",()=>show(o.id,has),"th0");th.setAttribute("aria-label","Lihat foto "+o.id);th.append(el("img",{src:has,alt:""}));
-      act.append(picker(o.id,"Ganti"),btn(view.arm==o.id?"Yakin hapus?":"Hapus",()=>{if(view.arm!=o.id){view.arm=o.id;return photos()}
-        const all=g("rm-photos",{});delete all[o.id];view.arm="";if(put("rm-photos",all)){toast("Foto dihapus");photos()}},"pill out"))}
+    const image=proofFor(o),remote=photoProofs.has(o.id),act=el("div",{className:"act2"});let th=el("span",{className:"th0",textContent:"—"});
+    if(image){th=btn("",()=>show(o.id,image),"th0");th.setAttribute("aria-label","Lihat foto "+o.id);th.append(el("img",{src:image,alt:""}));
+      act.append(picker(o.id,"Ganti"),btn(view.arm==o.id?"Yakin hapus?":"Hapus",async()=>{if(view.arm!=o.id){view.arm=o.id;return renderPhotos()}
+        try{const result=remote?await window.deleteOrderProof(o.id):{cleanupWarning:false};removeLegacyPhoto(o.id);view.arm="";toast(result.cleanupWarning?"Foto dihapus dari pelacakan, tetapi file lama belum terhapus.":"Foto dihapus");await photos(true)}
+        catch(error){console.error("Order proof delete error:",error);toast("Foto gagal dihapus dari Supabase.")}},"pill out"));
+      if(!remote)act.append(el("small",{textContent:"Belum tersinkron"}))}
     else if(o.st=="Selesai")act.append(picker(o.id,"Upload"));
     else act.append(el("small",{textContent:"Menunggu Selesai"}));
     return el("div",{className:"it"},th,el("div",{},el("b",{textContent:o.id}),el("small",{textContent:o.nm+" · "+o.st})),act)}));
   if(!R.length)list.append(el("p",{textContent:A.length?"Tidak ada pesanan yang cocok.":"Belum ada pesanan."}));
-  const prev=btn("‹",()=>{view.p--;photos()}),next=btn("›",()=>{view.p++;photos()});prev.disabled=!view.p;next.disabled=view.p>=n-1;
+  const prev=btn("‹",()=>{view.p--;renderPhotos()}),next=btn("›",()=>{view.p++;renderPhotos()});prev.disabled=!view.p;next.disabled=view.p>=n-1;
   prev.setAttribute("aria-label","Halaman sebelumnya");next.setAttribute("aria-label","Halaman berikutnya");
   pager.replaceChildren(prev,el("span",{textContent:"Halaman "+(view.p+1)+" / "+n+" · "+R.length+" pesanan"}),next);
+}
+async function photos(force=false){
+  if(photosLoading)return;
+  if(photosLoaded&&!force)return renderPhotos();
+  photosLoading=true;list.replaceChildren(el("p",{textContent:"Memuat pesanan dan foto dari Supabase…"}));
+  try{
+    if(typeof window.listSupabaseOrdersForPhotos!=="function"||typeof window.listOrderProofs!=="function")throw new Error("Supabase photo APIs are not available.");
+    const [orders,proofs]=await Promise.all([window.listSupabaseOrdersForPhotos(),window.listOrderProofs()]);
+    photoOrders=orders;photoProofs=new Map(proofs.map(proof=>[proof.id,proof]));
+    legacyPhotos=g("rm-photos",{});
+    for(const order of photoOrders){
+      if(order.st!=="Selesai"||photoProofs.has(order.id)||!legacyPhotos[order.id])continue;
+      try{
+        const response=await fetch(legacyPhotos[order.id]);if(!response.ok)throw new Error("Legacy photo could not be read.");
+        const result=await window.uploadOrderProof(order.id,await response.blob());
+        photoProofs.set(order.id,{id:order.id,url:result.url});removeLegacyPhoto(order.id);
+      }catch(error){console.error("Legacy order proof migration error:",order.id,error)}
+    }
+    photosLoaded=true;renderPhotos();
+  }catch(error){
+    photosLoaded=false;console.error("Order proof list error:",error);
+    list.replaceChildren(el("p",{textContent:"Pesanan/foto gagal dimuat dari Supabase. Pastikan SQL fitur Supabase sudah dijalankan."}));
+  }finally{photosLoading=false}
 }
 const tabs=document.getElementById("mTabs");
 if(dash){const st=document.getElementById("stats");dash.append(panel);
   if(tabs){const tb=el("button",{type:"button",className:"mb",textContent:"📸 Bukti Foto"});tb.dataset.tab="f";tabs.append(tb);
     tabs.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b&&b.dataset.tab=="f"){dash.querySelector("h2").textContent="Bukti Foto";photos()}})}
-  const run=()=>{if(!dash.hidden){vouchers();photos()}};
+  const run=()=>{if(!dash.hidden){vouchers();photos(true)}};
   new MutationObserver(run).observe(dash,{attributes:true,attributeFilter:["hidden"]});
-  new MutationObserver(()=>{if(!dash.hidden)photos()}).observe(st,{childList:true});run()}
+  new MutationObserver(()=>{if(!dash.hidden)photos(true)}).observe(st,{childList:true});run()}
 /* publik: Lacak Pesanan, hanya lihat */
-function proof(){const P=g("rm-photos",{});res.querySelectorAll(".tk-card").forEach(c=>{if(c.querySelector(".proof"))return;
-  const h=c.querySelector("h3"),o=ld().find(x=>h?h.textContent.trim()==x.id:c.textContent.includes(x.id));if(!o)return;
-  c.append(el("div",{className:"proof"},P[o.id]?btn("📷 Lihat foto bukti",()=>show(o.id,P[o.id])):el("small",{textContent:o.st=="Selesai"?"Foto bukti belum diupload.":"Foto bukti tersedia setelah pesanan selesai."})))})}
+function proof(){if(!res)return;res.querySelectorAll(".tk-card").forEach(c=>{
+  if(c.querySelector(".proof")||c.dataset.proofLoading)return;
+  const h=c.querySelector("h3"),id=h&&h.textContent.trim();if(!id)return;
+  c.dataset.proofLoading="1";
+  Promise.all([window.trackOrderById(id),window.getOrderProofUrl(id)]).then(([order,url])=>{
+    if(!c.isConnected||!order)return;
+    const local=order.status=="Selesai"?g("rm-photos",{})[id]:null,proofUrl=url||local;
+    const content=proofUrl?btn("📷 Lihat foto bukti",()=>show(id,proofUrl)):el("small",{textContent:order.status=="Selesai"?"Foto bukti belum diupload.":"Foto bukti tersedia setelah pesanan selesai."});
+    c.append(el("div",{className:"proof"},content));
+  }).catch(error=>{
+    console.error("Order proof tracking error:",error);
+    if(c.isConnected)c.append(el("div",{className:"proof"},el("small",{textContent:"Foto bukti tidak dapat dimuat."})));
+  });
+})}
 if(res)new MutationObserver(proof).observe(res,{childList:true,subtree:true});
 /* Liz welcome */
 const d=document.getElementById("rmdock"),p=d&&d.querySelector("p");
