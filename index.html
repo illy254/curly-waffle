@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
+<script defer src="./supabase-integration.js?v=storefront-supabase-1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>(function(){var m="auto";try{m=localStorage.getItem("rm-mode")||"auto"}catch(e){}var d=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.dataset.md=m;var k="straw";try{k=localStorage.getItem("rm-pal")||k}catch(e){}document.documentElement.dataset.pal=k})()</script>
 <script>(function(d){d.classList.add("rm-wait");try{var k=localStorage.getItem("rm-pal");if(k)d.dataset.pal=k}catch(e){}function go(){d.classList.remove("rm-wait")}addEventListener("DOMContentLoaded",function(){setTimeout(go,30)});setTimeout(go,6000)})(document.documentElement)</script><style>html.rm-wait body{visibility:hidden!important}html.rm-wait body *{visibility:hidden!important}</style><title>index</title>
@@ -295,14 +296,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-o]");if(!b
  if(b.dataset.o=="st"){o.st=o.st=="Baru"?"Diproses":o.st=="Diproses"?"Selesai":"Baru";sv(A);drawO()}
  else if(b.dataset.o=="cp"){const t=`${o.id}\nTiktok: ${o.nm}\nHP: ${o.hp}\n${o.md} · ${o.py}\n`+o.items.map(i=>`${i.q}x ${i.n}`).join("\n")+`\nTotal: ${rp(o.sum)}`;try{navigator.clipboard.writeText(t).then(()=>toast("Pesanan disalin"),()=>toast("Gagal menyalin"))}catch(x){toast("Gagal menyalin")}}
  else if(b.dataset.o!="del"){}else if(pend==id){sv(A.filter(x=>x.id!=id));pend="";drawO();toast("Pesanan dihapus")}else{pend=id;toast("Tekan Hapus sekali lagi")}});
-let adm=false,memPw="";try{adm=sessionStorage.getItem("rm-adm")=="1"}catch(e){}
-function getPw(){try{return localStorage.getItem("rm-pw")||memPw}catch(e){return memPw}}
-function setPw(h){memPw=h;try{localStorage.setItem("rm-pw",h)}catch(e){}}
-async function hh(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("rm:"+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function gate(){$("login").hidden=adm;$("dash").hidden=!adm;if(adm){drawO();return}const f=!getPw();$("lgT").textContent=f?"Buat Password Admin":"Login Admin";$("lgS").textContent=f?"Pertama kali: buat password untuk membuka database pesanan.":"Masukkan password admin untuk melihat database pesanan.";$("pw2w").hidden=!f;$("lgBtn").textContent=f?"Simpan & masuk":"Masuk"}
-$("lgBtn").onclick=async()=>{const p=$("pw").value,f=!getPw();$("lgE").textContent="";if(p.length<6){$("lgE").textContent="Password minimal 6 karakter.";return}try{if(f){if(p!=$("pw2").value){$("lgE").textContent="Password tidak sama.";return}setPw(await hh(p))}else if(await hh(p)!=getPw()){$("lgE").textContent="Password salah.";return}}catch(e){$("lgE").textContent="Browser tidak mendukung login aman.";return}adm=true;try{sessionStorage.setItem("rm-adm","1")}catch(e){}$("pw").value="";$("pw2").value="";gate();toast("Selamat datang, admin!")};
-$("lo").onclick=()=>{adm=false;try{sessionStorage.removeItem("rm-adm")}catch(e){}gate()};
-[$("pw"),$("pw2")].forEach(i=>i.onkeydown=e=>{if(e.key=="Enter")$("lgBtn").click()});
+let adm=false;
+function gate(){$("login").hidden=adm;$("dash").hidden=!adm;if(adm){drawO();return}$("lgT").textContent="Login Admin";$("lgS").textContent="Masuk dengan akun admin untuk melihat pesanan Supabase.";$("pw2w").hidden=true;$("lgBtn").textContent="Masuk"}
+$("lgBtn").onclick=()=>{$("lgE").textContent="Autentikasi Supabase belum tersedia. Muat ulang halaman."};
+$("lo").onclick=()=>{adm=false;gate()};
+$("pw").onkeydown=e=>{if(e.key=="Enter")$("lgBtn").click()};
 function drawO(){const q=$("oq").value.toLowerCase(),A=ld(),r=A.slice().reverse().filter(o=>(o.id+o.nm+(o.hp||"")+o.items.map(i=>i.n).join(" ")).toLowerCase().includes(q)),c=s=>A.filter(o=>o.st==s).length;
  $("stats").innerHTML=[["📦",A.length,"Pesanan"],["🆕",c("Baru"),"Baru"],["🔥",c("Diproses"),"Diproses"],["✅",c("Selesai"),"Selesai"],["💰",rp(A.reduce((a,o)=>a+o.sum,0)),"Pendapatan"]].map((s,i)=>`<div class="sc" style="animation-delay:${i*70}ms"><span>${s[0]}</span><b>${s[1]}</b><small>${s[2]}</small></div>`).join("");
  $("olist").innerHTML=r.length?r.map((o,i)=>`<article class="or" style="animation-delay:${Math.min(i,8)*60}ms"><b class="oid">${esc(o.id)}</b><div class="om"><b>${esc(o.nm)}</b> <small>${new Date(o.t).toLocaleString("id-ID")}</small><div class="chips">${o.items.map(x=>`<span>${x.q}× ${esc(x.n)}</span>`).join("")}</div><small>${esc(o.md)} · ${esc(o.py)}${o.ad?" · "+esc(o.ad):""}${o.nt?" · “"+esc(o.nt)+"”":""}</small></div><div class="ot"><b>${rp(o.sum)}</b><span class="st s${o.st=="Baru"?1:o.st=="Diproses"?2:3}">${esc(o.st)}</span><div class="oa"><button class="ib" data-o="st" data-id="${esc(o.id)}" aria-label="Ubah status" title="Ubah status">✓</button><button class="ib" data-o="cp" data-id="${esc(o.id)}" aria-label="Salin" title="Salin">⧉</button><button class="ib" data-o="del" data-id="${esc(o.id)}" aria-label="Hapus" title="Hapus">🗑</button></div></div></article>`).join(""):'<p class="sub">Belum ada pesanan.</p>'}
@@ -376,7 +374,7 @@ let akey="",R=null;
 async function sheets(o){const r=await fetch(SHEETS_URL,{method:"POST",body:JSON.stringify(o)});return r.json()}
 const nz=a=>(a.forEach(o=>{if(o.st=="Baru")o.st="Menunggu"}),a);function ld(){if(SHEETS_URL&&adm&&R)return nz(R);try{const v=localStorage.getItem("rm-orders");if(v)return nz(JSON.parse(v))}catch(e){}return nz(mem)}
 function sv(a){if(SHEETS_URL&&adm){R=a;return}mem=a;try{localStorage.setItem("rm-orders",JSON.stringify(a))}catch(e){}}
-function gate(){if(SHEETS_URL&&adm&&!akey)adm=false;$("login").hidden=adm;$("dash").hidden=!adm;$("rf").hidden=!SHEETS_URL;if(adm){drawO();return}const f=!SHEETS_URL&&!getPw();$("lgT").textContent=f?"Buat Password Admin":"Login Admin";$("lgS").textContent=SHEETS_URL?"Masukkan kunci admin untuk membuka data pesanan.":f?"Pertama kali: buat password untuk membuka database pesanan.":"Masukkan password admin untuk melihat database pesanan.";$("pw2w").hidden=!f;$("lgBtn").textContent=f?"Simpan & masuk":"Masuk"}
+function gate(){if(SHEETS_URL&&adm&&!akey)adm=false;$("login").hidden=adm;$("dash").hidden=!adm;$("rf").hidden=!SHEETS_URL;if(adm){drawO();return}$("lgT").textContent="Login Admin";$("lgS").textContent="Masuk dengan akun admin untuk melihat pesanan Supabase.";$("pw2w").hidden=true;$("lgBtn").textContent="Masuk"}
 const oldLogin=$("lgBtn").onclick,oldLo=$("lo").onclick;
 async function loginS(){const p=$("pw").value;$("lgE").textContent="";if(!p){$("lgE").textContent="Masukkan kunci admin.";return}$("lgBtn").disabled=true;try{const r=await sheets({action:"list",key:p});if(!r.ok)throw 0;akey=p;R=r.orders;adm=true;$("pw").value="";gate();toast("Selamat datang, admin!")}catch(x){$("lgE").textContent="Kunci salah atau server tidak bisa dihubungi."}$("lgBtn").disabled=false}
 $("lgBtn").onclick=e=>SHEETS_URL?loginS():oldLogin(e);
@@ -416,13 +414,7 @@ function checkout(){const e=Object.entries(cart);if(!e.length)return;
  $("bk").onclick=()=>showCart();
  
  document.querySelectorAll("[name=md]").forEach(r=>r.onchange=()=>{$("adw").hidden=document.querySelector("[name=md]:checked").value!="Akses Kulkas"});
- $("pay").onclick=async()=>{const nm=$("nm").value.trim(),hp="",md=document.querySelector("[name=md]:checked").value,py=document.querySelector("[name=py]:checked").value;
-  if(!nm){$("err").textContent="Isi nama Tiktok dulu.";return}
-  if(md=="Akses Kulkas"&&!$("ad").value.trim()){$("err").textContent="Isi lokasi / detail akses.";return}
-  const all=ld(),code="RM-"+String(Math.max(0,...all.map(o=>+o.id.slice(3)))+1).padStart(4,"0"),sum=total(),list=e.map(([k,v])=>`${v}× ${find(k).name}`).join(", ").replace(/[<>&]/g,"");const ord={id:code,t:Date.now(),nm,hp,md,py,nt:$("nt").value.trim(),ad:$("ad").value.trim(),items:e.map(([k,v])=>({n:find(k).name,q:v,p:find(k).price})),sum,...(window.rmDisc?window.rmDisc():{}),st:"Menunggu"};let sid=code;if(SHEETS_URL){$("pay").disabled=true;$("pay").textContent="Mengirim...";try{const r=await sheets({action:"order",order:ord});if(!r.ok)throw 0;sid=r.id}catch(x){$("pay").disabled=false;$("pay").textContent="Buat pesanan";$("err").textContent="Gagal mengirim pesanan. Cek koneksi lalu coba lagi.";return}}ord.id=sid;all.push(ord);sv(all);cart={};upd();
-  $("coBox").innerHTML=`<button class="x" aria-label="Tutup">×</button>${steps(3)}<div style="text-align:center"><div style="font-size:64px">🎂</div><h3 style="font-size:28px">Pesanan diterima!</h3><p>Terima kasih, ${nm.replace(/[<>&]/g,"")}. Kode pesanan: <b class="copyid" role="button" tabindex="0" title="Klik untuk menyalin" data-copy="${sid}">${sid}</b></p><p class="copyhint">Ketuk kode untuk menyalin &amp; simpan, dipakai untuk melacak pesanan.</p><p style="font-size:13px">${list}<br>${rp(sum)}${ord.disc?" (sudah diskon "+rp(ord.disc)+")":""} · ${md} · ${py}</p><button class="pill" id="done">Kembali ke menu</button></div>`;
-  $("coBox").querySelector(".x").onclick=()=>close($("co"));
-  $("done").onclick=()=>{close($("co"));go("home")}};
+ $("pay").onclick=()=>{$("err").textContent="Checkout Supabase belum tersedia. Muat ulang halaman."};
  open($("co"))}
 
 function mk(s){const W=+s.getAttribute("viewBox").split(" ")[2];let x=W,i=0,d=`M0 0H${W}V20`;while(x>30){const T=s.dataset.t,g=T?30:24+Math.abs(Math.cos(i*1.7))*34,l=T?[26,44,34][i%3]:(14+Math.abs(Math.sin(i*2.3))*40)*(+s.dataset.s||1),r=T?11:8+i%3*3;x-=g;d+=`H${x}v${l}a${r} ${r} 0 0 1 ${-2*r} 0V20`;x-=2*r;i++}d+="H0Z";s.innerHTML=`<path d="${d}" style="fill:${s.dataset.c}"/>`}
@@ -718,7 +710,7 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
  function draw(o){
   var items=o.items||[],done=items.filter(function(i){return i.ok}).length,pc=items.length?Math.round(done/items.length*100):0,si=Math.max(0,ST.indexOf(o.st)),sum=o.sum;
   res.innerHTML='<article class="tk-card"><div class="tk-top"><h3>'+esc(o.id)+'</h3><span class="tk-st s'+(si+1)+'">'+esc(ST[si])+'</span></div>'
-  +'<p class="tk-m">'+(o.t?new Date(o.t).toLocaleString("id-ID"):"")+' · '+esc(o.md||"")+' · a.n. '+esc(mask(o.nm))+'</p>'
+  +'<p class="tk-m">'+(o.t?new Date(o.t).toLocaleString("id-ID"):"")+' · '+esc(o.md||"")+(o.nm?' · a.n. '+esc(mask(o.nm)):"")+'</p>'
   +'<div class="tk-steps" aria-label="Tahap pesanan">'+ST.map(function(s,i){return '<span class="'+(i<=si?"on":"")+'">'+s+'</span>'}).join("")+'</div>'
   +'<div class="tk-prog"><span>Checklist menu</span><span>'+done+'/'+items.length+' siap</span></div><div class="tk-bar"><i style="width:'+pc+'%"></i></div>'
   +items.map(function(x){return '<label class="tk-ck'+(x.ok?" ok":"")+'"><input type="checkbox" disabled'+(x.ok?" checked":"")+'><span>'+x.q+'× '+esc(x.n)+'</span>'+(x.p?'<b>'+rp(x.p*x.q)+'</b>':'')+'</label>'}).join("")
@@ -731,8 +723,11 @@ html body #menuwrap.cl:not(.off) aside#side.side a.act{transform:translateX(6px)
   go.disabled=true;go.textContent="Mencari...";
   try{
    var o=null;
-   if(typeof SHEETS_URL!=="undefined"&&SHEETS_URL){var r=await sheets({action:"track",id:id});if(r&&r.ok&&r.order)o=r.order}
-   else{o=ld().find(function(x){return x.id==id})}
+   if(typeof window.trackOrderById==="function"){
+    var remote=await window.trackOrderById(id);
+    if(remote)o={id:remote.id,st:remote.status=="Baru"?"Menunggu":remote.status,t:new Date(remote.created_at).getTime(),md:remote.pickup_method||"",nm:remote.customer_name||"",items:(remote.items||[]).map(function(i){return{ok:!!i.ready,q:i.quantity,n:i.name,p:i.price}}),sum:remote.total};
+   }else if(typeof SHEETS_URL!=="undefined"&&SHEETS_URL){var r=await sheets({action:"track",id:id});if(r&&r.ok&&r.order)o=r.order}
+   else{throw new Error("Supabase tracking belum tersedia.")}
    if(!o)fail("Pesanan "+id+" tidak ditemukan. Cek lagi Nomor ID-nya ya.");else draw(o);
   }catch(e){fail("Gagal mengambil data. Cek koneksi lalu coba lagi.")}
   go.disabled=false;go.textContent="Lacak";

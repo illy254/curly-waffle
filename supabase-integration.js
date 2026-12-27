@@ -109,7 +109,10 @@
     const addressField = $("ad");
     const accessLocation = addressField && !$("adw")?.hidden ? addressField.value.trim() : "";
     const rows = itemRows();
-    const total = rows.reduce((sum, item) => sum + item.subtotal, 0);
+    const jaskutTotal = $("jk") && $("jk").checked ? 90 : 0;
+    const fallbackCartTotal = rows.reduce((sum, item) => sum + item.subtotal, 0) - jaskutTotal;
+    const cartTotal = typeof window.total === "function" ? Number(window.total()) : fallbackCartTotal;
+    const total = cartTotal + jaskutTotal;
     return {
       customer_name: $("nm") ? $("nm").value.trim() : "",
       phone: null,
@@ -429,6 +432,10 @@
     if (view) { filters.view = view.dataset.vw; try { localStorage.setItem("rm-vw", filters.view); } catch (_) {} renderOrders(); }
   }, true);
 
+  admin = false;
+  setAdminVisible(false);
+  try { sessionStorage.removeItem("rm-adm"); }
+  catch (error) { console.warn("Could not clear the legacy local admin session:", error); }
   window.addEventListener("hashchange", () => setTimeout(syncAdminRoute, 0));
   client().then((supabase) => {
     supabase.auth.onAuthStateChange((_event, session) => {
