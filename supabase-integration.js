@@ -94,6 +94,14 @@
     return config;
   }
 
+  async function reloadStorefrontVouchers() {
+    const { data, error } = await (await client()).rpc("get_storefront_config");
+    if (error) throw error;
+    const vouchers = normalizeStorefrontConfig(data).vouchers;
+    if (typeof window.applyRemoteVouchers === "function") window.applyRemoteVouchers(vouchers);
+    return vouchers;
+  }
+
   async function persistStorefrontSection(section, value) {
     if (!admin) throw new Error("Admin sign-in is required to save storefront settings.");
     if (section !== "menu" && section !== "vouchers") throw new Error("Unsupported storefront settings section.");
@@ -139,6 +147,7 @@
   }
 
   window.persistStorefrontSection = persistStorefrontSection;
+  window.reloadStorefrontVouchers = reloadStorefrontVouchers;
 
   function client() {
     if (!clientPromise) clientPromise = new Promise((resolve, reject) => {

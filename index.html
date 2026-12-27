@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<script defer src="./supabase-integration.js?v=storefront-supabase-2"></script>
+<script defer src="./supabase-integration.js?v=storefront-supabase-3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>(function(){var m="auto";try{m=localStorage.getItem("rm-mode")||"auto"}catch(e){}var d=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.dataset.md=m;var k="straw";try{k=localStorage.getItem("rm-pal")||k}catch(e){}document.documentElement.dataset.pal=k})()</script>
 <script>(function(d){d.classList.add("rm-wait");try{var k=localStorage.getItem("rm-pal");if(k)d.dataset.pal=k}catch(e){}function go(){d.classList.remove("rm-wait")}addEventListener("DOMContentLoaded",function(){setTimeout(go,30)});setTimeout(go,6000)})(document.documentElement)</script><style>html.rm-wait body{visibility:hidden!important}html.rm-wait body *{visibility:hidden!important}</style><title>index</title>
@@ -1259,8 +1259,8 @@ subs.forEach(s=>CAT[s.id]=s.name);
 const catOf=i=>i.tag=="Classic"?"classic":i.tag=="Lain"?"lain":(subs.find(s=>s.items.includes(i))||{}).id;
 
 function attach(d){
-  const s=subs.find(x=>x.id==d.cat);
-  const it={id:d.id,name:d.name,price:d.price,desc:"Dibuat segar saat dipesan.",tag:s?"Limited":d.cat=="lain"?"Lain":"Classic",ic:d.ic,isNew:d.isNew,custom:true};   if(d.pack){it.pack=d.pack;if(!PACKS.some(p=>p.key==d.pack.key))PACKS.push({...d.pack,price:d.price,name:d.name})}
+  const cat=d.pack&&d.pack.sid||d.cat,s=subs.find(x=>x.id==cat);
+  const it={id:d.id,name:d.name,price:d.price,desc:"Dibuat segar saat dipesan.",tag:s?"Limited":cat=="lain"?"Lain":"Classic",ic:d.ic,isNew:d.isNew,custom:true};   if(d.pack){it.pack=d.pack;if(!PACKS.some(p=>p.key==d.pack.key))PACKS.push({...d.pack,price:d.price,name:d.name})}
   if(s){it.grp=s.g.length>1?"Menu Baru":null;s.items.push(it)}
   items.push(it);
 }
@@ -1392,7 +1392,7 @@ p.addEventListener("click",e=>{
   else if(b.dataset.tg)setHidden([b.dataset.tg],!db.hide[b.dataset.tg]);
   else if(b.id=="mShow")setHidden(shown.map(i=>i.id),false);
   else if(b.id=="mHide")setHidden(shown.map(i=>i.id),true);
-  else if(b.id=="kAdd"){ const g=i=>document.getElementById(i),n=Math.floor(+g("kN").value),price=Math.round(+g("kP").value),bonus=Math.max(0,Math.floor(+g("kB").value)||0),sid=g("kC").value; if(!(n>1&&n<=999))return toast("Jumlah tray 2 sampai 999"); if(!(price>0))return toast("Harga harus lebih dari 0"); if(bonus>=n)return toast("Bonus harus lebih kecil dari jumlah tray"); const name=g("kM").value.replace(/[<>&"]/g,"").trim()||`${(subs.find(x=>x.id==sid)||{name:sid=="classic"?"Classic Cake":"Lain-Lain"}).name} Package ${n} Trays (Include Bonus ${bonus} tray)`; if(items.some(i=>i.name.toLowerCase()==name.toLowerCase()))return toast("Paket dengan nama ini sudah ada"); const id="u"+Date.now(),d={id,name,price,cat:"lain",isNew:true,pack:{key:id,n,bonus,sid}}; db.add.push(d);const ok=save();attach(d);refresh();list();toast(ok?"Paket ditambahkan":"Paket ditambahkan, tapi tidak tersimpan") }   else if(b.id=="mAdd"){
+  else if(b.id=="kAdd"){ const g=i=>document.getElementById(i),n=Math.floor(+g("kN").value),price=Math.round(+g("kP").value),bonus=Math.max(0,Math.floor(+g("kB").value)||0),sid=g("kC").value; if(!(n>1&&n<=999))return toast("Jumlah tray 2 sampai 999"); if(!(price>0))return toast("Harga harus lebih dari 0"); if(bonus>=n)return toast("Bonus harus lebih kecil dari jumlah tray"); const name=g("kM").value.replace(/[<>&"]/g,"").trim()||`${(subs.find(x=>x.id==sid)||{name:sid=="classic"?"Classic Cake":"Lain-Lain"}).name} Package ${n} Trays (Include Bonus ${bonus} tray)`; if(items.some(i=>i.name.toLowerCase()==name.toLowerCase()))return toast("Paket dengan nama ini sudah ada"); const id="u"+Date.now(),d={id,name,price,cat:sid,isNew:true,pack:{key:id,n,bonus,sid}}; db.add.push(d);const ok=save();attach(d);refresh();list();toast(ok?"Paket ditambahkan":"Paket ditambahkan, tapi tidak tersimpan") }   else if(b.id=="mAdd"){
     const name=$("mN").value.replace(/[<>&"]/g,"").trim(),price=Math.round(+$("mP").value);
     if(!name)return toast("Isi nama menu dulu");
     if(!(price>0))return toast("Harga harus lebih dari 0");
@@ -2483,10 +2483,22 @@ function field(){
   m.setAttribute("aria-live","polite");
   const line=(a,c)=>el("div",{},el("span",{textContent:a}),el("span",{textContent:c}));
   const paint=()=>{tt.textContent=rp(total());const d=cut();sum.hidden=!d;if(d)sum.replaceChildren(line("Subtotal",rp(base())),line("Diskon "+used.code,"− "+rp(d)))};
-  const apply=()=>{const c=norm(i.value);used=codes().find(v=>norm(v.code)===c)||null;paint();
-    const capped=used&&used.type=="%"&&used.max>0&&Math.round(base()*used.val/100)>used.max;
-    m.className=used?"ok":"no";
-    m.textContent=used?"Kode dipakai: diskon "+label(used)+(capped?". Potongan dibatasi "+rp(used.max)+".":"."):c?"Kode diskon tidak ditemukan.":"";};
+  let checking=false;
+  const apply=async()=>{
+    const c=norm(i.value);if(!c){used=null;paint();m.className="";m.textContent="";return}
+    if(checking)return;checking=true;b.disabled=true;m.className="";m.textContent="Memeriksa kode diskon…";
+    try{
+      if(typeof window.reloadStorefrontVouchers==="function")await window.reloadStorefrontVouchers();
+      if(norm(i.value)!==c)return;
+      used=codes().find(v=>norm(v.code)===c)||null;paint();
+      const capped=used&&used.type=="%"&&used.max>0&&Math.round(base()*used.val/100)>used.max;
+      m.className=used?"ok":"no";
+      m.textContent=used?"Kode dipakai: diskon "+label(used)+(capped?". Potongan dibatasi "+rp(used.max)+".":"."):"Kode diskon tidak ditemukan.";
+    }catch(error){
+      console.error("Discount code lookup error:",error);
+      if(norm(i.value)===c){used=null;paint();m.className="no";m.textContent="Kode diskon gagal diperiksa. Coba lagi."}
+    }finally{checking=false;b.disabled=false}
+  };
   b.onclick=apply;i.oninput=()=>{if(used){used=null;paint()}m.textContent=""};i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();apply()}};
   tt.closest(".tot").before(sum);
   nt.before(el("label",{htmlFor:"vc",textContent:"Kode diskon (opsional)"}),el("div",{className:"vcrow"},i,b),m);
